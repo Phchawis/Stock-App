@@ -1,6 +1,7 @@
 import React from 'react';
 import { css } from '../css.js';
 import { buddhistYearFix } from '../domain/stock.js';
+import { scrollMain, pinTo, keepRowOnResize } from '../keepScroll.js';
 
 export function StockCount({ v }) {
   const {
@@ -26,11 +27,37 @@ export function StockCount({ v }) {
   const [expanded, setExpanded] = React.useState(() => new Set());
   // A scanned code that matched no lot in the count, offered as a receipt.
   const [unknownScan, setUnknownScan] = React.useState(null);
-  const toggleGroup = (rid) => setExpanded(prev => {
-    const next = new Set(prev);
-    if (next.has(rid)) next.delete(rid); else next.add(rid);
-    return next;
-  });
+  // Folding or unfolding a reagent keeps its heading row where it was on
+  // screen (or at the top, when the fold button pressed was at the end of its
+  // lots), so the list never jumps out from under the person counting.
+  const pinAfterToggle = React.useRef(null);
+  const toggleGroup = (rid, e) => {
+    const main = scrollMain();
+    const head = main && main.querySelector(`tr[data-group-rid="${rid}"]`);
+    if (head) {
+      const y = head.getBoundingClientRect().top - main.getBoundingClientRect().top;
+      pinAfterToggle.current = { rid, y: Math.max(0, y) };
+    }
+    if (e && e.currentTarget) e.currentTarget.blur();   // a focused button can drag the scroll after it
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(rid)) next.delete(rid); else next.add(rid);
+      return next;
+    });
+  };
+  React.useLayoutEffect(() => {
+    const pin = pinAfterToggle.current;
+    if (!pin) return;
+    pinAfterToggle.current = null;
+    const put = () => {
+      const main = scrollMain();
+      pinTo(main && main.querySelector(`tr[data-group-rid="${pin.rid}"]`), pin.y);
+    };
+    put();
+    requestAnimationFrame(put);
+  }, [expanded]);
+  // Turning the tablet swaps cards for a table; keep the row being counted.
+  React.useEffect(() => (isStockCount ? keepRowOnResize('.stock-count-table tbody tr') : undefined), [isStockCount]);
   // Unfold the lot's reagent, then focus its count. The row only exists once
   // the reagent is unfolded, hence the wait.
   const focusLot = (lot) => {
@@ -557,7 +584,7 @@ export function StockCount({ v }) {
                 const gd = g.counted - g.system;
                 return (
                   <React.Fragment key={'g' + sec.rid}>
-                    <tr className="sc-group" style={css(`border-bottom:1px solid var(--border-subtle); background:${gd !== 0 ? 'var(--surface-sunken)' : 'transparent'};`)}>
+                    <tr className="sc-group" data-group-rid={sec.rid} style={css(`border-bottom:1px solid var(--border-subtle); background:${gd !== 0 ? 'var(--surface-sunken)' : 'transparent'};`)}>
                       <td style={css(`padding:12px 18px; font:var(--fw-semibold) var(--text-sm)/1.4 var(--font-body); color:var(--text-primary);`)}>
                         {sec.name}
                         <span style={css(`display:block; font:var(--fw-regular) var(--text-2xs)/1.4 var(--font-body); color:var(--text-secondary);`)}>{g.lots} Lot · นับแยกตามเลข Lot บนฉลาก</span>
@@ -567,7 +594,7 @@ export function StockCount({ v }) {
                           <button
                             type="button"
                             aria-expanded={open}
-                            onClick={() => toggleGroup(sec.rid)}
+                            onClick={(e) => toggleGroup(sec.rid, e)}
                             style={css(`padding:6px 12px; border-radius:var(--radius-sm); border:1px solid var(--border-default); background:var(--white); color:var(--text-primary); cursor:pointer; font:var(--fw-semibold) var(--text-2xs)/1.2 var(--font-body); white-space:nowrap;`)}
                           >
                             {open ? `ซ่อน ${g.lots} Lot ▴` : `แสดง ${g.lots} Lot ▾`}
@@ -595,6 +622,21 @@ export function StockCount({ v }) {
                       <td />
                     </tr>
                     {open && sec.items.map(item => renderLotRow(item, true))}
+                    {/* Done counting this reagent's lots: fold it from here
+                        instead of scrolling back up to its heading. */}
+                    {open && (
+                      <tr className="sc-group-end" style={css(`border-bottom:1px solid var(--border-subtle);`)}>
+                        <td colSpan="7" style={css(`padding:8px 18px 10px 34px;`)}>
+                          <button
+                            type="button"
+                            onClick={(e) => toggleGroup(sec.rid, e)}
+                            style={css(`padding:6px 12px; border-radius:var(--radius-sm); border:1px solid var(--border-default); background:var(--white); color:var(--text-primary); cursor:pointer; font:var(--fw-semibold) var(--text-2xs)/1.2 var(--font-body); white-space:nowrap;`)}
+                          >
+                            ซ่อน {g.lots} Lot ของ {sec.name} ▴
+                          </button>
+                        </td>
+                      </tr>
+                    )}
                   </React.Fragment>
                 );
                 })();
