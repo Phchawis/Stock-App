@@ -5,21 +5,30 @@ import {
 } from './stock.js';
 
 describe('needsReorder', () => {
-  it('does not ask for an order while stock sits exactly at the minimum', () => {
-    expect(needsReorder(1, 1)).toBe(false);
-    expect(needsReorder(2, 2)).toBe(false);
+  it('controls and calibrators at exactly the minimum do not ask for an order', () => {
+    expect(needsReorder(1, 1, 'CONTROL')).toBe(false);
+    expect(needsReorder(1, 1, 'CALIBRATOR')).toBe(false);
+    expect(needsReorder(2, 2, 'CALIBRATOR')).toBe(false);
   });
-  it('asks once stock falls below the minimum', () => {
-    expect(needsReorder(1, 2)).toBe(true);
-    expect(needsReorder(0, 1)).toBe(true);
+  it('controls and calibrators ask once below the minimum', () => {
+    expect(needsReorder(1, 2, 'CONTROL')).toBe(true);
+    expect(needsReorder(0, 1, 'CALIBRATOR')).toBe(true);
+  });
+  it('reagents and consumables still ask at the minimum', () => {
+    expect(needsReorder(1, 1, 'REAGENT')).toBe(true);
+    expect(needsReorder(2, 2, 'REAGENT')).toBe(true);
+    expect(needsReorder(1, 1, 'CONSUMABLE')).toBe(true);
+    expect(needsReorder(1, 1)).toBe(true);
   });
   it('treats running out as a reorder even with no minimum set', () => {
-    expect(needsReorder(0, 0)).toBe(true);
+    expect(needsReorder(0, 0, 'REAGENT')).toBe(true);
+    expect(needsReorder(0, 0, 'CONTROL')).toBe(true);
     expect(needsReorder(0, undefined)).toBe(true);
-    expect(needsReorder(3, 0)).toBe(false);
+    expect(needsReorder(3, 0, 'REAGENT')).toBe(false);
   });
   it('is quiet above the minimum', () => {
-    expect(needsReorder(5, 2)).toBe(false);
+    expect(needsReorder(5, 2, 'REAGENT')).toBe(false);
+    expect(needsReorder(5, 2, 'CONTROL')).toBe(false);
   });
 });
 

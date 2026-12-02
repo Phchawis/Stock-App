@@ -186,7 +186,7 @@ export function Help({ v }) {
                     <div style={css(`background:var(--white); border:1px solid var(--border-default); border-radius:var(--radius-md); padding:10px; display:flex; justify-content:space-between; align-items:center;`)}>
                       <div>
                         <span style={css(`font-weight:bold; font-size:11px; background:var(--amber-100); color:var(--amber-700); padding:2px 8px; border-radius:var(--radius-pill);`)}>เฝ้าระวัง (Warning)</span>
-                        <div style={css(`font-size:10px; color:var(--text-secondary); margin-top:4px;`)}>ยอดคงคลังต่ำกว่าจุดสั่งซื้อขั้นต่ำ (Min) แต่มากกว่า 0 · เหลือเท่ากับ Min พอดี (เช่น 1/1) ยังไม่เตือน เพราะที่เบิกไปมักยังอยู่ในตู้ใช้งาน</div>
+                        <div style={css(`font-size:10px; color:var(--text-secondary); margin-top:4px;`)}>ยอดคงคลัง ≤ จุดสั่งซื้อขั้นต่ำ (Min) แต่มากกว่า 0 · ยกเว้น Control และ Calibrator ที่เหลือเท่ากับ Min พอดี (เช่น 1/1) ยังไม่เตือน เพราะขวดที่เบิกไปยังใช้อยู่ในตู้ใช้งาน จะเตือนเมื่อต่ำกว่า Min</div>
                       </div>
                       <span className="hlp-dot-warn" style={css(`font-size:20px;`)}>🟡</span>
                     </div>

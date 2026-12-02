@@ -50,15 +50,21 @@ export function onHand(lots, rid) {
   return activeLots(lots, rid).reduce((sum, l) => sum + l.qty, 0);
 }
 
+// Kinds whose last issued unit is still in use in the working fridge, so
+// stock sitting exactly at the minimum is not a shortage yet.
+const AT_MIN_IS_ENOUGH = new Set(['CONTROL', 'CALIBRATOR']);
+
 /**
- * Whether a reagent needs ordering: stock has fallen *below* its minimum, or
- * run out. Sitting exactly at the minimum (1/1, 2/2) is not yet a reorder —
- * the unit or two last issued are usually still in the working fridge, so the
- * lab is not short. Out of stock always counts, even with a minimum of 0.
- * Every low-stock check (alerts, reorder report, dashboard, lists) uses this.
+ * Whether a reagent needs ordering. Reagents and consumables: at or below the
+ * minimum. Controls and calibrators: only *below* it — at exactly the minimum
+ * (1/1) the vial last issued is still being used from the working fridge.
+ * Out of stock always counts, even with a minimum of 0. Every low-stock check
+ * (alerts, reorder report, dashboard, lists) uses this.
  */
-export function needsReorder(onHandQty, min) {
-  return onHandQty <= 0 || onHandQty < (+min || 0);
+export function needsReorder(onHandQty, min, kind) {
+  const m = +min || 0;
+  if (onHandQty <= 0) return true;
+  return AT_MIN_IS_ENOUGH.has(kind) ? onHandQty < m : onHandQty <= m;
 }
 
 /** Expiry date of the lot that should be dispensed next, or null. */

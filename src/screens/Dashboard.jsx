@@ -51,7 +51,7 @@ export function Dashboard({ v }) {
   const getOnHand = (rid) => activeLots.filter(l => l.rid === rid).reduce((sum, l) => sum + l.qty, 0);
 
   // KPIs
-  const lowCount = filteredReagents.filter(r => needsReorder(getOnHand(r.id), r.min)).length;
+  const lowCount = filteredReagents.filter(r => needsReorder(getOnHand(r.id), r.min, r.kind)).length;
   // Was measured from a hardcoded 2026-06-29, so the "Lot ใกล้หมดอายุ" count and
   // the waste-rate insight drifted further from reality every day. Same rule as
   // every other screen now.
@@ -285,7 +285,7 @@ export function Dashboard({ v }) {
 
   // Critical Reorder List
   const criticalReorders = filteredReagents
-    .filter(r => needsReorder(getOnHand(r.id), r.min))
+    .filter(r => needsReorder(getOnHand(r.id), r.min, r.kind))
     .map(r => ({
       id: r.id,
       code: r.code,

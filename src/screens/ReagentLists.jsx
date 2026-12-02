@@ -154,7 +154,7 @@ export function ReagentLists({ v }) {
               const lots = activeLotsList.filter(l => l.rid === r.id && l.qty > 0 && l.status === 'ACTIVE');
               const totalStock = lots.reduce((sum, l) => sum + l.qty, 0);
               const isOutOfStock = totalStock === 0;
-              const isLowStock = needsReorder(totalStock, r.min);
+              const isLowStock = needsReorder(totalStock, r.min, r.kind);
 
               return (
                 <button 
@@ -390,12 +390,12 @@ export function ReagentLists({ v }) {
                       <div style={css(`grid-column:1/3; border-top:1px dashed var(--border-subtle); padding-top:6px; display:flex; justify-content:space-between; align-items:center;`)}>
                         <div>
                           <div style={css(`color:var(--text-tertiary); font-size:var(--text-3xs);`)}>ยอดคงคลังรวมปัจจุบัน</div>
-                          <div style={css(`font:var(--fw-bold) var(--text-sm)/1.3 var(--font-mono); color:${needsReorder(totalStock, r.min) ? 'var(--red-700)' : 'var(--green-700)'}; margin-top:2px;`)}>
+                          <div style={css(`font:var(--fw-bold) var(--text-sm)/1.3 var(--font-mono); color:${needsReorder(totalStock, r.min, r.kind) ? 'var(--red-700)' : 'var(--green-700)'}; margin-top:2px;`)}>
                             {formatStock(totalStock, r)}
                           </div>
                         </div>
-                        <span style={css(`padding:4px 10px; border-radius:var(--radius-pill); background:${totalStock === 0 ? 'var(--red-100)' : (needsReorder(totalStock, r.min) ? 'var(--amber-100)' : 'var(--green-100)')}; color:${totalStock === 0 ? 'var(--red-700)' : (needsReorder(totalStock, r.min) ? 'var(--amber-700)' : 'var(--green-700)')}; font:var(--fw-semibold) var(--text-3xs)/1 var(--font-body);`)}>
-                          {totalStock === 0 ? 'สินค้าหมดคลัง' : (needsReorder(totalStock, r.min) ? 'สต็อกต่ำกว่าเกณฑ์' : 'สินค้าพร้อมใช้งาน')}
+                        <span style={css(`padding:4px 10px; border-radius:var(--radius-pill); background:${totalStock === 0 ? 'var(--red-100)' : (needsReorder(totalStock, r.min, r.kind) ? 'var(--amber-100)' : 'var(--green-100)')}; color:${totalStock === 0 ? 'var(--red-700)' : (needsReorder(totalStock, r.min, r.kind) ? 'var(--amber-700)' : 'var(--green-700)')}; font:var(--fw-semibold) var(--text-3xs)/1 var(--font-body);`)}>
+                          {totalStock === 0 ? 'สินค้าหมดคลัง' : (needsReorder(totalStock, r.min, r.kind) ? 'สต็อกต่ำกว่าเกณฑ์' : 'สินค้าพร้อมใช้งาน')}
                         </span>
                       </div>
                     </div>
