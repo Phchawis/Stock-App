@@ -2,6 +2,7 @@ import React from 'react';
 import { css } from '../css.js';
 import { buddhistYearFix } from '../domain/stock.js';
 import { scrollMain, pinTo, keepRowOnResize } from '../keepScroll.js';
+import { StickerQueuePanel } from '../components/StickerQueuePanel.jsx';
 
 export function StockCount({ v }) {
   const {
@@ -502,6 +503,9 @@ export function StockCount({ v }) {
           </button>
         </div>
       )}
+
+      {/* Reprints from lot corrections, waiting for a computer with the printer */}
+      <StickerQueuePanel v={v} />
 
       {/* Count one kind at a time */}
       {kindsPresent.length > 1 && (

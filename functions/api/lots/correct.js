@@ -7,10 +7,10 @@ export async function onRequestPost(context) {
   const denied = await requirePerm(context, { perm: 'manage' });
   if (denied) return denied;
   try {
-    const { lotId, newLot, labelExpiry } = await context.request.json();
+    const { lotId, newLot, labelExpiry, stickers } = await context.request.json();
     if (!lotId) return json({ error: 'Missing lotId' }, 400);
     const by = await actorName(context);
-    const r = await correctLot(context.env, { lotId: +lotId, newLot, labelExpiry, by });
+    const r = await correctLot(context.env, { lotId: +lotId, newLot, labelExpiry, by, stickers });
     if (!r.ok) return json({ error: r.error }, 400);
     return json(r);
   } catch (err) {

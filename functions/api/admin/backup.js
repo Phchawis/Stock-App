@@ -35,13 +35,15 @@ export async function onRequestGet(context) {
     // Reports of wrong lot numbers and how they were decided: part of the
     // record of why a lot's number changed.
     const lotFixRequests = await env.DB.prepare('SELECT * FROM lot_fix_requests').all();
+    // Stickers still to be printed after a lot correction.
+    const stickerQueue = await env.DB.prepare('SELECT * FROM sticker_queue').all();
 
     // Not exported on purpose: `sessions` and `login_attempts` are live
     // credentials and rate-limit state that must not leave the server, and
     // `d1_migrations` describes the schema, which belongs to the deployment
     // rather than to the data.
     const backupData = {
-      version: '1.3',
+      version: '1.4',
       exportedAt: new Date().toISOString(),
       reagents: reagents.results || [],
       lots: lots.results || [],
@@ -52,7 +54,8 @@ export async function onRequestGet(context) {
       alert_acks: alertAcks.results || [],
       app_settings: appSettings.results || [],
       system_events: systemEvents.results || [],
-      lot_fix_requests: lotFixRequests.results || []
+      lot_fix_requests: lotFixRequests.results || [],
+      sticker_queue: stickerQueue.results || []
     };
 
     // Leave a trace that a backup was taken, so the app can tell the lab when

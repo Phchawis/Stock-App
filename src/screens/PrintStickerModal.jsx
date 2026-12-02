@@ -6,7 +6,7 @@ import { formatStickerDate, storageLabelOf } from '../stickers/lotSticker.js';
 export function PrintStickerModal({ v }) {
   const {
     stop, modalPrintSticker, closePrintSticker, printLotData, ic,
-    downloadStickers, stickerBusy,
+    downloadStickers, stickerBusy, markStickerQueue,
   } = v;
 
   const [qrUrl, setQrUrl] = React.useState('');
@@ -51,7 +51,9 @@ export function PrintStickerModal({ v }) {
   // One PNG file per sticker, through the label printer's own software.
   const download = async () => {
     if (!countOk || !qrUrl || stickerBusy) return;
-    await downloadStickers([{ lot, reagent, count: n }]);
+    const ok = await downloadStickers([{ lot, reagent, count: n }]);
+    // Opened from the waiting list: these stickers are now printed.
+    if (ok && printLotData.queueIds && printLotData.queueIds.length) markStickerQueue(printLotData.queueIds, 'PRINTED');
   };
 
   const printStyle = `

@@ -211,6 +211,20 @@ export async function onRequestPost(context) {
       }
     }
 
+    // The reprint list follows the lots it points at, so it is replaced with them.
+    if (Array.isArray(backup.sticker_queue)) {
+      queries.push(env.DB.prepare('DELETE FROM sticker_queue'));
+      for (const q of backup.sticker_queue) {
+        queries.push(
+          env.DB.prepare(
+            `INSERT INTO sticker_queue (id, lot_id, rid, lot, count, reason, by, at, done_at, done_by, done_how)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(q.id, q.lot_id, q.rid, q.lot, q.count ?? 1, q.reason ?? null, q.by ?? null, q.at,
+                 q.done_at ?? null, q.done_by ?? null, q.done_how ?? null)
+        );
+      }
+    }
+
     if (Array.isArray(backup.app_settings)) {
       queries.push(env.DB.prepare('DELETE FROM app_settings'));
       for (const s of backup.app_settings) {

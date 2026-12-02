@@ -3,6 +3,7 @@ import { css } from '../css.js';
 import { SearchableSelect } from '../components/SearchableSelect.jsx';
 import { categoryLabel } from '../categories.js';
 import { StockOverview } from '../components/StockOverview.jsx';
+import { StickerQueuePanel } from '../components/StickerQueuePanel.jsx';
 import { daysUntil } from '../domain/stock.js';
 
 export function Dashboard({ v }) {
@@ -319,6 +320,7 @@ export function Dashboard({ v }) {
             <span>⚠️</span><span style={css(`flex:1;`)}>ระบบพบข้อผิดพลาดฝั่งผู้ใช้ {errorsLast7Days} ครั้งในรอบ 7 วัน — หากเกิดซ้ำ กรุณาแจ้งผู้พัฒนาพร้อมบอกว่าทำอะไรอยู่ตอนนั้น</span>
           </div>
         )}
+        <StickerQueuePanel v={v} />
         {canManage && lotFixRequests && lotFixRequests.length > 0 && (
           <section aria-label="แจ้งเลข Lot ผิดรออนุมัติ" style={css(`background:var(--surface-card); border:1px solid var(--border-brand); border-radius:var(--radius-md); padding:14px 16px; display:flex; flex-direction:column; gap:10px;`)}>
             <div style={css(`font:var(--fw-bold) var(--text-sm)/1.3 var(--font-body); color:var(--text-primary);`)}>

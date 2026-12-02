@@ -379,12 +379,14 @@ class App extends React.Component {
 
   // `qty` is the receipt the stickers are for, in main units. Without one (the
   // drawer, the reagent list) it is everything the lot has received.
-  openPrintSticker(lot, reagent, qty) {
+  // `queueIds`: sticker_queue entries this print settles, taken off the
+  // waiting list once the stickers download.
+  openPrintSticker(lot, reagent, qty, queueIds) {
     // The caller may pass a view-model; the raw record carries the unit.
     const raw = this.state.reagents.find(x => x.id === reagent.id) || {};
     const full = { ...raw, ...reagent };
     const q = qty ?? lot.recv ?? lot.qty;
-    this.setState({ printLotData: { lot, reagent: full, count: stickerCount(q) || 1, qty: q, unit: full.unit }, modal: 'printSticker' });
+    this.setState({ printLotData: { lot, reagent: full, count: stickerCount(q) || 1, qty: q, unit: full.unit, queueIds: queueIds || null }, modal: 'printSticker' });
   }
 
   // Every sticker for `jobs` ({ lot, reagent, count }) as PNG files, one file
@@ -560,9 +562,58 @@ class App extends React.Component {
         this.syncSignedInUser(users);
       });
       this.fetchLotFixes();
+      this.fetchStickerQueue();
     } catch (err) {
       this.showToast('ดึงข้อมูลล้มเหลว: ' + err.message, 'warn');
     }
+  }
+
+  // Stickers waiting to be printed: queued by a lot correction made during a
+  // count (usually on a tablet, away from the label printer).
+  async fetchStickerQueue() {
+    try {
+      const res = await this.api('/api/sticker_queue');
+      if (res.ok) this.setState({ stickerQueue: await res.json() });
+    } catch (e) { /* the list just stays as it was */ }
+  }
+
+  // A lot as the sticker renderer wants it: the stored row plus the date of
+  // its latest receipt, which the sticker prints.
+  lotForSticker(lot) {
+    const lastRecv = this.state.txns.filter(t => t.lotId === lot.id && t.type === 'RECEIVE')
+      .map(t => t.at).sort().pop();
+    return { ...lot, recvDate: lastRecv ? lastRecv.slice(0, 10) : null };
+  }
+
+  async markStickerQueue(ids, how) {
+    if (!ids || !ids.length) return;
+    try {
+      const res = await this.api('/api/sticker_queue', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, how }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'บันทึกไม่สำเร็จ');
+    } catch (err) {
+      this.showToast(err.message, 'warn');
+    }
+    this.fetchStickerQueue();
+  }
+
+  // Downloads every sticker for the picked queue entries, then takes them off
+  // the list. `items` carry their own (possibly edited) count.
+  async printStickerQueue(items) {
+    const jobs = [], ids = [];
+    for (const q of items) {
+      const lot = this.state.lots.find(l => l.id === q.lotId);
+      const reagent = this.state.reagents.find(r => r.id === q.rid);
+      if (!lot || !reagent) continue;
+      jobs.push({ lot: this.lotForSticker(lot), reagent, count: Math.max(1, Math.floor(+q.count || 1)) });
+      ids.push(q.id);
+    }
+    if (!jobs.length) { this.showToast('ไม่พบ Lot ในรายการ กรุณาโหลดหน้าใหม่', 'warn'); return false; }
+    const ok = await this.downloadStickers(jobs);
+    if (ok) await this.markStickerQueue(ids, 'PRINTED');
+    return ok;
   }
 
   // The signed-in user's details were copied at sign-in. A signature (or
@@ -599,11 +650,11 @@ class App extends React.Component {
     try {
       const res = await this.api('/api/lots/correct', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lotId, newLot, labelExpiry }),
+        body: JSON.stringify({ lotId, newLot, labelExpiry, stickers: boxes }),
       });
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(r.error || 'แก้เลข Lot ไม่สำเร็จ');
-      this.afterLotCorrected(r, boxes);
+      this.afterLotCorrected(r);
       return true;
     } catch (err) {
       this.showToast(err.message, 'warn');
@@ -611,7 +662,7 @@ class App extends React.Component {
     }
   }
 
-  async afterLotCorrected(r, boxes) {
+  async afterLotCorrected(r) {
     // The count form is keyed by lot. A merged-away lot leaves it; the lot it
     // went into is recounted from its new system figure, or submitting the
     // count would book the merge as a loss.
@@ -622,18 +673,24 @@ class App extends React.Component {
       return { stockCountForm: form };
     });
     await this.fetchData();
+    await this.fetchStickerQueue();
     this.showToast(r.action === 'merge' ? `รวมเข้ากับ Lot ${r.lot.lot} แล้ว` : `แก้เลข Lot เป็น ${r.lot.lot} แล้ว`);
+    // The server queued the reprint with the correction. Printing now is an
+    // option, not the default: the count is often done on a tablet far from
+    // the label printer, and the queue keeps it until someone prints.
     const reagent = this.state.reagents.find(x => x.id === r.lot.rid);
-    const n = Math.max(1, Math.floor(+boxes || r.lot.qty || 1));
-    const lastRecv = this.state.txns.filter(t => t.lotId === r.lot.id && t.type === 'RECEIVE')
-      .map(t => t.at).sort().pop();
-    const lot = { ...r.lot, recvDate: lastRecv ? lastRecv.slice(0, 10) : null };
-    if (reagent) {
+    const queued = (this.state.stickerQueue || []).filter(q => q.lotId === r.lot.id);
+    if (reagent && queued.length) {
+      const n = queued.reduce((t, q) => t + q.count, 0);
       this.askConfirm(
         'พิมพ์สติกเกอร์ใหม่',
-        `QR บนกล่องเดิมสแกนไม่เจอแล้ว พิมพ์สติกเกอร์ Lot ${r.lot.lot} แปะทับกล่องที่ติดเลขเดิม (${n} ดวง แก้จำนวนได้)`,
-        () => this.openPrintSticker(lot, reagent, n),
-        { confirmLabel: 'พิมพ์สติกเกอร์' }
+        `QR บนกล่องเดิมสแกนไม่เจอแล้ว ต้องพิมพ์สติกเกอร์ Lot ${r.lot.lot} แปะทับกล่องที่ติดเลขเดิม ${n} ดวง — เก็บไว้ในรายการ "สติกเกอร์รอพิมพ์" แล้ว นับเสร็จค่อยพิมพ์จากหน้าตรวจนับคลังหรือหน้า Dashboard ได้`,
+        () => {},                        // it is already on the list
+        {
+          confirmLabel: 'ไว้พิมพ์ทีหลัง',
+          altLabel: 'พิมพ์ตอนนี้',
+          onAlt: () => this.openPrintSticker(this.lotForSticker(r.lot), reagent, n, queued.map(q => q.id)),
+        }
       );
     }
   }
@@ -2417,6 +2474,9 @@ class App extends React.Component {
       canManage: this.can('manage'),
       // Lot-number correction during a count (see correctLotNumber).
       lotFixRequests: S.lotFixRequests || [],
+      stickerQueue: S.stickerQueue || [],
+      printStickerQueue: (items) => this.printStickerQueue(items),
+      markStickerQueue: (ids, how) => this.markStickerQueue(ids, how),
       correctLotNumber: (o) => this.correctLotNumber(o),
       reportLotFix: (o) => this.reportLotFix(o),
       decideLotFix: (fix, d) => this.decideLotFix(fix, d),

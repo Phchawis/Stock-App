@@ -18,7 +18,10 @@ import { expiryProblem, nowStr } from './_lib.js';
 // receipts under the wrong number.
 //
 // Returns { ok: true, action, lot, removedLotId?, detail } or { ok: false, error }.
-export async function correctLot(env, { lotId, newLot, labelExpiry, by }) {
+// `stickers` is how many boxes need a new sticker (the count taken at the
+// shelf); the reprint is queued in sticker_queue with the correction itself,
+// so it is still there to print after a count done away from the printer.
+export async function correctLot(env, { lotId, newLot, labelExpiry, by, stickers }) {
   const lot = await env.DB.prepare('SELECT * FROM lots WHERE id = ?').bind(lotId).first();
   if (!lot) return { ok: false, error: 'ไม่พบ Lot นี้ในระบบแล้ว อาจถูกแก้ไขไปก่อนหน้า' };
   const name = String(newLot || '').trim();
@@ -32,6 +35,9 @@ export async function correctLot(env, { lotId, newLot, labelExpiry, by }) {
   const at = nowStr();
   const target = await env.DB.prepare('SELECT * FROM lots WHERE rid = ? AND lot = ? AND id <> ?')
     .bind(lot.rid, name, lot.id).first();
+  const n = Math.min(500, Math.max(1, Math.floor(+stickers || +lot.qty || 1)));
+  const queueSql = `INSERT INTO sticker_queue (lot_id, rid, lot, count, reason, by, at)
+                    SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM lots WHERE id = ? AND lot = ?)`;
 
   if (target) {
     // Same batch means same expiry. If the label, the wrong lot and the right
@@ -61,6 +67,8 @@ export async function correctLot(env, { lotId, newLot, labelExpiry, by }) {
       env.DB.prepare('DELETE FROM lots WHERE id = ? AND NOT EXISTS (SELECT 1 FROM transactions WHERE lot_id = ?)').bind(w, w),
       env.DB.prepare("INSERT INTO system_events (kind, detail, context, by, at) VALUES ('LOT_CORRECTED', ?, 'stock_count', ?, ?)")
         .bind(detail, by, at),
+      env.DB.prepare(queueSql)
+        .bind(t, lot.rid, target.lot, n, `กล่องที่ติดเลข ${lot.lot} (รวมเข้า Lot ${target.lot})`, by, at, t, target.lot),
     ]);
     const merged = await env.DB.prepare('SELECT * FROM lots WHERE id = ?').bind(t).first();
     return { ok: true, action: 'merge', lot: merged, removedLotId: w, detail };
@@ -81,6 +89,8 @@ export async function correctLot(env, { lotId, newLot, labelExpiry, by }) {
     env.DB.prepare(
       "INSERT INTO system_events (kind, detail, context, by, at) SELECT 'LOT_CORRECTED', ?, 'stock_count', ?, ? WHERE EXISTS (SELECT 1 FROM lots WHERE id = ? AND lot = ?)"
     ).bind(detail, by, at, lot.id, name),
+    env.DB.prepare(queueSql)
+      .bind(lot.id, lot.rid, name, n, `กล่องที่ติดเลข ${lot.lot} (แก้เป็น ${name})`, by, at, lot.id, name),
   ]);
   if (!(upd.meta && upd.meta.changes > 0)) return { ok: false, error: 'Lot นี้ถูกแก้ไขไปก่อนหน้าแล้ว กรุณาโหลดหน้าใหม่' };
   const renamed = await env.DB.prepare('SELECT * FROM lots WHERE id = ?').bind(lot.id).first();
