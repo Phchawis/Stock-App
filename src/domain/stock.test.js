@@ -1,8 +1,27 @@
 import { describe, it, expect } from 'vitest';
 import {
   daysUntil, severityOf, dayLabel, activeLots, onHand, earliestExpiry,
-  planFefo, signedQuantity, lotViolations, statusFor, SEVERITY, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots,
+  planFefo, signedQuantity, lotViolations, statusFor, SEVERITY, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder,
 } from './stock.js';
+
+describe('needsReorder', () => {
+  it('does not ask for an order while stock sits exactly at the minimum', () => {
+    expect(needsReorder(1, 1)).toBe(false);
+    expect(needsReorder(2, 2)).toBe(false);
+  });
+  it('asks once stock falls below the minimum', () => {
+    expect(needsReorder(1, 2)).toBe(true);
+    expect(needsReorder(0, 1)).toBe(true);
+  });
+  it('treats running out as a reorder even with no minimum set', () => {
+    expect(needsReorder(0, 0)).toBe(true);
+    expect(needsReorder(0, undefined)).toBe(true);
+    expect(needsReorder(3, 0)).toBe(false);
+  });
+  it('is quiet above the minimum', () => {
+    expect(needsReorder(5, 2)).toBe(false);
+  });
+});
 
 // Fixed reference date so these assertions mean the same thing next year.
 const TODAY = new Date('2026-08-15T09:30:00');

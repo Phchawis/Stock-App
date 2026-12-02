@@ -4,7 +4,7 @@ import { css } from './css.js';
 import { captureExits, playExits, setViewTransitionActive, switchTheme, collapseRow } from './motion.js';
 import { flushSync } from 'react-dom';
 import { categoryLabel, CATEGORY_CODES, DEFAULT_CATEGORY } from './categories.js';
-import { daysUntil, severityOf, dayLabel as fmtDayLabel, activeLots, onHand, earliestExpiry, planFefo, signedQuantity, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots } from './domain/stock.js';
+import { daysUntil, severityOf, dayLabel as fmtDayLabel, activeLots, onHand, earliestExpiry, planFefo, signedQuantity, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder } from './domain/stock.js';
 import { renderLotSticker, canvasToPngBytes, downloadBlob, safeName } from './stickers/lotSticker.js';
 
 // What kind of material a catalogue entry is. Set from the product name when
@@ -1564,7 +1564,7 @@ class App extends React.Component {
         }
       });
       const oh = this.onHand(r.id);
-      if (oh <= r.min) {
+      if (needsReorder(oh, r.min)) {
         const key = 'R' + r.id; const c = oh === 0 ? this.sevCol('critical') : this.sevCol('warning');
         out.push({ key, kind: 'REORDER', rid: r.id, sev: oh === 0 ? 'critical' : 'warning', order: oh === 0 ? 0 : 1,
           title: r.th + ' · ต่ำกว่าจุดสั่งซื้อ', sub: 'คงเหลือ ' + oh + ' / จุดสั่งซื้อ ' + r.min + ' ' + r.unit + ' · แนะนำสั่ง ' + r.reorder + ' ' + r.unit,
@@ -1807,6 +1807,9 @@ class App extends React.Component {
         if (r) {
           const activeLots = lots.filter(l => l.rid === rid && l.qty > 0 && l.status === 'ACTIVE');
           const oh = activeLots.reduce((sum, l) => sum + l.qty, 0);
+          // Only a delivery (stock back above the minimum) clears an ack. At
+          // exactly the minimum the alert is hidden anyway, but an order
+          // already placed must keep its "ordered" mark for when stock dips.
           if (oh > r.min) {
             changed = true;
             delete nextAcked[key];
@@ -2031,7 +2034,7 @@ class App extends React.Component {
     // acknowledging an alert dismisses it from the feed, but the reagent is
     // still genuinely low, so a purchasing document must still include it.
     const reorderReportRows = S.reagents
-      .filter(r => this.onHand(r.id) <= r.min)
+      .filter(r => needsReorder(this.onHand(r.id), r.min))
       .map(r => ({
         id: r.id, code: r.code, th: r.th, en: r.en, cat: r.cat,
         catLabel: this.CAT_LABEL(r.cat), unit: r.unit,
@@ -2045,7 +2048,7 @@ class App extends React.Component {
       const oh = this.onHand(r.id); const earl = this.earliest(r.id);
       const d = earl != null ? this.days(earl) : null;
       const s = d != null ? this.sev(d, crit) : 'ok'; const sc = this.sevCol(s);
-      const low = oh <= r.min;
+      const low = needsReorder(oh, r.min);
       const lotCount = this.activeLots(r.id).length;
       
       let subUnitName = '';
@@ -2118,7 +2121,7 @@ class App extends React.Component {
     // KPIs
     const lotsActive = S.lots.filter(l => l.qty > 0 && l.status === 'ACTIVE').length;
     const expiringSoon = S.lots.filter(l => l.qty > 0 && l.status === 'ACTIVE' && this.days(l.expiry) <= 60).length;
-    const lowCount = S.reagents.filter(r => this.onHand(r.id) <= r.min).length;
+    const lowCount = S.reagents.filter(r => needsReorder(this.onHand(r.id), r.min)).length;
     const kpis = [
       { value: S.reagents.length, label: 'ชนิดน้ำยาทั้งหมด', color: 'var(--brand-700)', bg: 'var(--brand-50)', icon: I('Boxes', 'var(--brand-700)', 21) },
       { value: expiringSoon, label: 'Lot ใกล้หมดอายุ', color: 'var(--amber-700)', bg: 'var(--amber-100)', icon: I('CalendarClock', 'var(--amber-700)', 21) },
@@ -2126,7 +2129,7 @@ class App extends React.Component {
       { value: lotsActive, label: 'Lot คงคลัง', color: 'var(--green-700)', bg: 'var(--green-100)', icon: I('FlaskConical', 'var(--green-700)', 21) },
     ];
     const dashAlerts = alerts.slice(0, 5).map(a => ({ ...a, icon: I(a.kind === 'EXPIRY' ? 'CalendarClock' : 'TriangleAlert', a.fg, 17), onOpen: () => this.openDetail(a.rid) }));
-    const dashLow = S.reagents.filter(r => this.onHand(r.id) <= r.min).map(rvm);
+    const dashLow = S.reagents.filter(r => needsReorder(this.onHand(r.id), r.min)).map(rvm);
     const recent = S.txns.slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map(t => {
       const r = S.reagents.find(x => x.id === t.rid); const l = S.lots.find(x => x.id === t.lotId); const m = this.txnMeta(t.type);
       return { name: r ? r.th : '—', lot: l ? l.lot : '—', by: t.by, typeLabel: m.label, fg: m.fg, bg: m.bg,
@@ -2227,7 +2230,7 @@ class App extends React.Component {
     // the source of the invented Jan–Jun 2026 figures, so it is gone for good.
     const topCatObj = [...catStats].sort((a,b) => b.issue - a.issue)[0];
     const topCatLabel = categoryLabel(topCatObj.cat);
-    const lowStockCount = S.reagents.filter(r => this.onHand(r.id) <= r.min).length;
+    const lowStockCount = S.reagents.filter(r => needsReorder(this.onHand(r.id), r.min)).length;
     const insights = {
       topCatLabel,
       totalStock: S.lots.filter(l => l.qty > 0 && l.status === 'ACTIVE').reduce((sum, l) => sum + l.qty, 0),

@@ -50,6 +50,17 @@ export function onHand(lots, rid) {
   return activeLots(lots, rid).reduce((sum, l) => sum + l.qty, 0);
 }
 
+/**
+ * Whether a reagent needs ordering: stock has fallen *below* its minimum, or
+ * run out. Sitting exactly at the minimum (1/1, 2/2) is not yet a reorder —
+ * the unit or two last issued are usually still in the working fridge, so the
+ * lab is not short. Out of stock always counts, even with a minimum of 0.
+ * Every low-stock check (alerts, reorder report, dashboard, lists) uses this.
+ */
+export function needsReorder(onHandQty, min) {
+  return onHandQty <= 0 || onHandQty < (+min || 0);
+}
+
 /** Expiry date of the lot that should be dispensed next, or null. */
 export function earliestExpiry(lots, rid) {
   const dates = activeLots(lots, rid).map((l) => l.expiry).sort();
