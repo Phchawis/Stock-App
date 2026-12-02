@@ -143,6 +143,16 @@ export function Alerts({ v }) {
         font-size: 9px !important;
         color: #000000 !important;
       }
+      /* The reagent name is what the buyer reads off this sheet; at the
+         table's 9px it was too small to read on paper. */
+      .report-table td.report-name {
+        font-size: 12px !important;
+        line-height: 1.35 !important;
+      }
+      .report-table td.report-name .report-name-en {
+        font-size: 10px !important;
+        font-weight: normal !important;
+      }
       .report-table th {
         background-color: #f2f2f2 !important;
         font-weight: bold !important;
@@ -460,7 +470,7 @@ export function Alerts({ v }) {
           <tbody>
             {filteredReportRows.length > 0 ? filteredReportRows.map((r, idx) => (
               <tr key={idx}>
-                <td><strong>{r.th}</strong>{r.en && r.en.toLowerCase() !== r.th.toLowerCase() ? <span style={{ color: '#666' }}> · {r.en}</span> : null}</td>
+                <td className="report-name"><strong>{r.th}</strong>{r.en && r.en.toLowerCase() !== r.th.toLowerCase() ? <span className="report-name-en" style={{ color: '#666' }}> · {r.en}</span> : null}</td>
                 <td>{r.catLabel}</td>
                 <td style={{ textAlign: 'right', fontWeight: 'bold', color: r.onHand === 0 ? '#a31621' : '#000' }}>{r.onHand} {r.unit}</td>
                 <td style={{ textAlign: 'right' }}>{r.min} {r.unit}</td>
