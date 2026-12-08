@@ -168,52 +168,118 @@ function BackfillPanel({ reagentsList, usersList, user, onSubmit, onClose }) {
   );
 }
 
-// The institution's name on the printed form.
-const PREP_HEAD_LINE = 'ศูนย์ห้องปฏิบัติการทางการแพทย์  โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ';
+// ── FM-09-157-07-020 geometry ─────────────────────────────────────────────
+// Every number below is read out of the department's own workbook
+// (FM-09-157-07-020 …(CMTL)-update.xls, sheet "ต้นฉบับ"), not judged by eye.
+// The form is laid out at the sheet's natural size, in points, and then
+// scaled as a whole by the same factor Excel prints it at, so the printout
+// keeps the workbook's proportions rather than an approximation of them.
 
-// How much room that line has on the sheet, in CSS px. Every term is a value
-// set in the print rules below, so the two move together: an A4 body 17.8cm
-// wide, less the header block's own border and padding, less the gap the crest
-// and the control box are floated into on either side.
-const PREP_HEAD_WIDTH = (17.8 / 2.54) * 96 - 2 - 20 - 74 - 124;
+// Columns A–F are 7.375 · 15.75 · 36.375 · 12.125 ×3 characters of the
+// workbook's Tahoma 11, whose digit is 8px: 59 + 126 + 291 + 97×3 px.
+const SHEET_W_PT = 575.25;
+// The page setup is A4 portrait, margins 1.5 / 0.5 / 1.0 / 1.5 cm, fit to one
+// page. The 40 rows come to 897pt against 771pt of printable height, so Excel
+// prints at 85% — the height decides, not the width.
+const SHEET_FIT = 0.85;
+// Excel's fit-to-page also shrinks a sheet that has grown — long reagent names
+// wrap onto a second line and push the signature past the page. The browser
+// cannot do that by itself, so each sheet is measured and given the scale
+// that keeps it on its page, never larger than Excel's 85%. Below 70% the
+// type would be too small to read, so a month that long runs onto a second
+// page instead, with the table's heading repeated.
+const SHEET_MIN_FIT = 0.7;
+const PAGE_H_PX = (27.2 / 2.54) * 96; // 29.7cm less the 1.5cm and 1cm margins
+const sheetZoom = (heightPx) => {
+  if (!heightPx) return SHEET_FIT;
+  // 3% slack: the print renderer's rounding differs slightly from the
+  // screen's, and a sheet measured at 99% pushed an empty page out after it.
+  const z = (PAGE_H_PX * 0.97) / heightPx;
+  return z >= SHEET_MIN_FIT ? Math.min(SHEET_FIT, z) : SHEET_FIT;
+};
+const PX_PER_PT = 96 / 72;
 
-// The workbook sets the heading in CordiaUPC. That face is roughly six tenths
-// the width of a normal Thai face at the same point size, and the form leans on
-// it: the institution's name only fits on one line at 18pt because of it.
+// The institution's name, and the room it has: row 1 is merged across A:F,
+// less the block's own medium border on both sides and Excel's cell padding.
+const PREP_HEAD_LINE = 'ศูนย์ห้องปฏิบัติการทางการแพทย์  โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ';
+const PREP_HEAD_WIDTH = SHEET_W_PT * PX_PER_PT - 4 - 6;
+
+// The control box is a text box in the workbook, anchored from E1 to F4 and
+// 130.5pt wide, with Excel's default 0.1in inset on each side.
+const PREP_CTRL_WIDTH = (130.5 - 14.4) * PX_PER_PT;
+
+// The workbook's page footer, centred between the margins: the first phrase in
+// blue, two spaces, the second in red, CordiaUPC Bold 14pt — printed at 85%
+// like the rest of the sheet, because the footer is set to scale with it.
+// A browser cannot colour two halves of a page-margin string differently, so
+// the footer is drawn as one small SVG and placed in the margin box. That is
+// also what makes it repeat on every page of a long month.
+const PREP_FOOTER_SVG = (() => {
+  const w = 538.58; // 19cm between the margins, in pt
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="19cm" height="0.5cm" viewBox="0 0 ${w} 14.17">` +
+    `<text x="${w / 2}" y="11" text-anchor="middle" font-weight="bold" font-size="${(14 * SHEET_FIT).toFixed(1)}" ` +
+    `font-family="CordiaUPC, Cordia New, TH SarabunPSK, Sarabun, sans-serif" xml:space="preserve">` +
+    `<tspan fill="#0000FF">เอกสารนี้ใช้ในโรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติเท่านั้น</tspan>` +
+    `<tspan fill="#FF0000">  ห้ามสำเนาหรือทำซ้ำโดยไม่ได้รับอนุญาต</tspan></text></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+})();
+
+const HEAD_FONT = "'CordiaUPC','Cordia New','TH SarabunPSK','Sarabun',sans-serif";
+
+// The workbook sets the heading and the control box in CordiaUPC, a face
+// roughly six tenths the width of a normal Thai face at the same point size,
+// and the form leans on it: the institution's name only fits on one line at
+// 18pt because of it, and the form code only fits its box.
 //
 // A machine without Cordia silently falls through to a wider face and the line
-// runs under the crest and the control box — but by how much depends on which
-// face it landed on, and CSS cannot report that. So measure the line as this
-// machine will actually draw it and condense by exactly the shortfall: 1 where
-// Cordia is installed and nothing is needed, less where it is not. The point
-// sizes stay at the workbook's own throughout, because dropping them would make
-// the institution's name the smallest line on a form where it is the largest.
+// overruns — by how much depends on which face it landed on, and CSS cannot
+// report that. So measure the line as this machine will draw it and condense
+// by exactly the shortfall: 1 where Cordia is installed and nothing is needed,
+// less where it is not. The point sizes stay at the workbook's own throughout.
 //
-// The factor is applied to all four heading lines, not just the one that
-// overflows — Cordia condenses the whole block, and squeezing one line alone
-// would leave it narrower than the shorter lines beneath it.
-function headCondenseFactor() {
+// `lines` is a list of lines, each a list of [text, css font] runs; the factor
+// is the one that fits the widest of them.
+function condenseToFit(lines, width) {
   try {
-    const probe = document.createElement('span');
-    probe.textContent = PREP_HEAD_LINE;
-    probe.style.cssText =
-      "position:absolute;left:-9999px;top:-9999px;visibility:hidden;white-space:nowrap;" +
-      "font-weight:bold;font-size:24px;" + // 18pt, the workbook's size for this line
-      "font-family:'CordiaUPC','Cordia New','TH SarabunPSK','Sarabun',sans-serif;";
-    document.body.appendChild(probe);
-    const natural = probe.getBoundingClientRect().width;
-    probe.remove();
-    if (!natural) return 1;
+    let widest = 0;
+    for (const runs of lines) {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;visibility:hidden;white-space:pre;';
+      for (const [text, font] of runs) {
+        const run = document.createElement('span');
+        run.textContent = text;
+        run.style.font = font;
+        probe.appendChild(run);
+      }
+      document.body.appendChild(probe);
+      widest = Math.max(widest, probe.getBoundingClientRect().width);
+      probe.remove();
+    }
+    if (!widest) return 1;
     // Never stretch a line that already fits, and never condense past
-    // legibility — a factor that low would mean a font nothing here
-    // anticipated. The 2% is slack for the print renderer, whose metrics are
-    // close to the screen's but not identical, and the cost of being wrong is
-    // the institution's name running under the control box.
-    return Math.min(1, Math.max(0.55, (PREP_HEAD_WIDTH * 0.98) / natural));
+    // legibility. The 2% is slack for the print renderer, whose metrics are
+    // close to the screen's but not identical.
+    return Math.min(1, Math.max(0.55, (width * 0.98) / widest));
   } catch {
     return 1;
   }
 }
+
+const headCondenseFactor = () => condenseToFit([[[PREP_HEAD_LINE, `bold 18pt ${HEAD_FONT}`]]], PREP_HEAD_WIDTH);
+
+// The control box's four lines as the workbook's text runs set them: the code
+// in 18pt bold, the labels in 14pt bold, the revision in Calibri 11 and the
+// date in Cordia New 14 regular. Its text wraps after the code, so the
+// revision opens the second line and the next two keep their three-space
+// indent.
+const PREP_CTRL_LINES = [
+  [['FM-09-157-07-020', `bold 18pt ${HEAD_FONT}`]],
+  [['ฉบับที่  :  ', `bold 14pt ${HEAD_FONT}`], ['R07E01', "11pt Calibri,'Carlito',sans-serif"]],
+  [['   หน้าที่  :  1/1', `bold 14pt ${HEAD_FONT}`]],
+  [['   เริ่มใช้  :  ', `bold 14pt ${HEAD_FONT}`], ['1 เมษายน 2568', `14pt 'Cordia New',${HEAD_FONT}`]],
+];
+const ctrlCondenseFactor = () => condenseToFit(PREP_CTRL_LINES, PREP_CTRL_WIDTH);
 
 // บันทึกการเตรียมน้ำยา (Reagent Preparation & Labelling Record)
 //
@@ -247,6 +313,25 @@ export function StickerLog({ v }) {
   // tell you which entry the machine actually resolved to, and the heading
   // layout depends on the answer.
   const [headCondense] = React.useState(headCondenseFactor);
+  const [ctrlCondense] = React.useState(ctrlCondenseFactor);
+  // The sheets are laid out (invisibly) on screen at their print size, so
+  // their height can be read before printing — see sheetZoom(). Measured after
+  // every render, once the fonts have loaded, and again just before printing.
+  const sheetsRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const box = sheetsRef.current;
+    if (!box) return undefined;
+    const fit = () => {
+      for (const doc of box.querySelectorAll('.prep-doc')) {
+        doc.style.setProperty('--pd-zoom', String(sheetZoom(doc.offsetHeight)));
+      }
+    };
+    fit();
+    let live = true;
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (live) fit(); });
+    window.addEventListener('beforeprint', fit);
+    return () => { live = false; window.removeEventListener('beforeprint', fit); };
+  });
 
   if (!isStickerLog) return null;
 
@@ -420,8 +505,19 @@ export function StickerLog({ v }) {
     URL.revokeObjectURL(a.href);
   };
 
+  // Medium (Excel's "medium" rule) and thin, in CSS px at the sheet's own
+  // scale — the whole form is zoomed to 85% when printed, so these land at
+  // the weights Excel prints.
   const printStyle = `
-    @page { size: A4 portrait; margin: 1.6cm; }
+    @page {
+      size: A4 portrait;
+      margin: 1.5cm 0.5cm 1cm 1.5cm;
+      @bottom-center {
+        content: url("${PREP_FOOTER_SVG}");
+        vertical-align: bottom;
+        padding-bottom: 0.5cm;
+      }
+    }
     @media print {
       /* The blanket reset exists so the dark UI does not print as dark ink.
          The form's own fills are the exception — they are part of the
@@ -439,147 +535,149 @@ export function StickerLog({ v }) {
         color: #000000 !important;
       }
       /* Text only. Giving the form's descendants a white background too paints
-         over the header band from the inside: the fill is on .pd-head, and the
-         title lines sitting on it were each drawing an opaque white block. The
-         universal reset above already clears any inherited app colour. */
+         over the header band from the inside. */
       .prep-doc * { color: #000000 !important; }
-      /* The form's own fills and its blue, restated after the reset and not
-         before it. The reset's .prep-doc * and .pd-head carry the same
-         specificity, so whichever is written last wins — with the fills above
-         the reset, the header band and the control box printed white and the
-         form's name printed black, and only the table's header row kept its
-         colour, because .prep-table th happens to be one point more specific.
-         These are the colours of a controlled document, not app chrome: they
-         are part of what makes the printout the form. */
+      /* The form's own fills and colours, restated after the reset and not
+         before it: the reset's .prep-doc * carries the same specificity, so
+         whichever is written last wins. */
       .pd-head, .prep-table th, .pd-ctrl {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
       .pd-head { background: #9999ff !important; }
       .prep-table th { background: #cc99ff !important; }
-      .pd-ctrl { background: #d8d8f5 !important; }
+      .pd-ctrl { background: #ccc1da !important; }
       .pd-title, .pd-ctrl-code { color: #0000ff !important; }
       html, body, #root, #root > div, main, .qms-rise {
         height: auto !important; min-height: auto !important;
         overflow: visible !important; display: block !important; position: static !important;
       }
       aside, header, button, .no-print, nav,
-      .qms-rise > *:not(.prep-doc), [class*="Sidebar"], [class*="Header"] {
+      .qms-rise > *:not(.prep-docs), [class*="Sidebar"], [class*="Header"],
+      body div.mobile-action-bar.mobile-action-bar {
         display: none !important;
       }
-      main, .qms-rise { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+      /* An A4 page is narrower than the app's 768px phone breakpoint, so the
+         phone stylesheet applies while printing too; its padding on the
+         content area would push the form off the page margins. */
+      main, .qms-rise, body main.main-content.main-content { padding: 0 !important; margin: 0 !important; width: 100% !important; max-width: 100% !important; }
+      .prep-docs {
+        position: static !important; width: auto !important; height: auto !important;
+        overflow: visible !important; visibility: visible !important;
+      }
+      /* The sheet at its natural width, scaled as one piece to the 85% Excel
+         prints it at (less, if it has grown — see sheetZoom()), and sitting
+         against the left margin as the workbook does: it is not centred
+         horizontally on the page. */
       .prep-doc {
-        display: block !important; width: 17.8cm !important; max-width: 17.8cm !important;
-        margin: 0 auto !important; padding: 0 !important; box-sizing: border-box;
-        /* The workbook is set in CordiaUPC for its headings and TH SarabunPSK
-           for the table. Both ship with Thai Windows and Office, so on the
-           machines this is printed from the sheet comes out in the same type it
-           has always been in; Sarabun is the app's own fallback elsewhere. */
-        font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important;
+        display: block !important; max-width: none !important;
+        zoom: var(--pd-zoom, ${SHEET_FIT});
+        margin: 0 !important; padding: 0 !important;
       }
-      /* Point sizes taken from the workbook's own cells rather than converted
-         by eye — Thai faces run small for their point size, so guessing in
-         pixels lands nowhere near. */
-      /* The heading block is Cordia in the workbook — a condensed face, and
-         that is the only reason the institution's name fits on one line at
-         18pt. Named first so a machine that has it (every Thai Windows PC in
-         the department) prints the sheet in the type it was drawn in. */
-      .prep-doc .pd-head {
-        font-family: 'CordiaUPC', 'Cordia New', 'TH SarabunPSK', 'Sarabun', sans-serif !important;
-      }
-      /* Condensed to whatever this machine's face actually needs — see
-         headCondenseFactor(). 1 on a machine with Cordia, so this is a no-op
-         there.
-
-         The flex centring above it is load-bearing, not tidying. text-align
-         centres the glyphs inside the line box, but a nowrap line wider than
-         its container puts the whole overhang on one side — the right, which
-         is the side the control box is on — so scaling about the centre was
-         shrinking a line that had never been centred and it still finished
-         under the box. A column flex item overflows its container evenly, so
-         the line straddles the centre and the scale brings it back inside the
-         gap on both sides at once. */
-      .prep-doc .pd-headtext { display: flex; flex-direction: column; align-items: center; }
-      .prep-doc .pd-headtext > div {
-        transform: scaleX(var(--pd-condense, 1));
-        transform-origin: center;
-      }
-      .prep-doc .pd-h1 { font-size: 18pt !important; }
-      .prep-doc .pd-h2 { font-size: 17pt !important; }
-      .prep-doc .pd-unit { font-size: 16pt !important; }
-      .prep-doc .pd-period td { font-size: 13pt !important; }
-      .prep-doc .pd-title { font-size: 18pt !important; }
-      .prep-doc .prep-signoff { font-size: 16pt !important; }
-      .prep-table th { font-size: 12pt !important; }
-      .prep-table td { font-size: 14pt !important; }
-      /* Ruled like the workbook: every cell boxed, the header row and the
-         table's outer edge in the heavier weight Excel calls "medium", and
-         everything centred — the form centres all six columns, data rows
-         included. Cells are middle-aligned, not top, so a wrapped reagent name
-         sits level with the dates beside it. */
-      .prep-table { width: 100% !important; border-collapse: collapse !important; margin-top: 10px !important; table-layout: fixed !important; border: 1.6px solid #000 !important; }
-      .prep-table th, .prep-table td {
-        border: 1px solid #000 !important; padding: 3px 5px !important;
-        font-size: 9px !important; color: #000 !important;
-        vertical-align: middle !important; text-align: center !important;
-        word-wrap: break-word !important; overflow-wrap: anywhere !important;
-      }
-      .prep-table th {
-        border-top: 1.6px solid #000 !important; border-bottom: 1.6px solid #000 !important;
-        font-weight: bold !important; font-size: 8.5px !important;
-      }
-      /* The reagent column is the one the form left-aligns in practice, because
-         its entries are sentences rather than values. */
-      .prep-table td:nth-child(3) { text-align: left !important; }
-      /* An empty form is a form people can still write on. The workbook keeps
-         its grid ruled to row 39 whether or not anything is in it. */
-      .prep-table tr { height: 21px !important; }
       /* Keep a row intact across the page break — a half-printed record is
          worse than pushing it to the next page. */
       .prep-table tr { page-break-inside: avoid !important; break-inside: avoid !important; }
       .prep-table thead { display: table-header-group !important; }
-      .prep-signoff { page-break-inside: avoid !important; break-inside: avoid !important; margin-top: 18px !important; }
+      .prep-signoff { page-break-inside: avoid !important; break-inside: avoid !important; }
       /* One month, one sheet. Each month's form starts a fresh page, and the
          last one does not push a blank page out after it. */
       .prep-doc { page-break-after: always !important; break-after: page !important; }
       .prep-doc:last-of-type { page-break-after: auto !important; break-after: auto !important; }
     }
-    /* Header block. The fills, the blue of the form name and the control
-       box are all taken from the workbook's own cells and objects. */
-    /* The crest and the control box float over the block in the workbook
-       rather than sitting in the flow, so the title lines are centred on the
-       full width and are not squeezed by them. Laid out the same way here —
-       in flow they pushed the first line onto two. */
-    .pd-head {
-      background: #9999ff; border: 1px solid #000;
-      padding: 6px 10px; position: relative; min-height: 74px;
-    }
-    .pd-logo {
-      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
-      width: 62px; height: 62px; border-radius: 50%; object-fit: cover;
-    }
-    /* Centred between the crest and the control box, not across the whole
-       block: the lines are narrower than the gap between them, but centring
-       on the full width pushed the end of the first line under the box. */
-    .pd-headtext { text-align: center; padding-left: 74px; padding-right: 124px; }
-    /* One line, as on the form. Thai has no inter-word spaces and the
-       browser will break inside a word to fit; nowrap keeps the institution's
-       name whole, which is how it is read. */
-    .pd-h1 { font-weight: bold; font-size: 12.5px; line-height: 1.5; white-space: nowrap; }
-    .pd-h2 { font-weight: bold; font-size: 12px; line-height: 1.5; }
-    .pd-unit { font-size: 11.5px; line-height: 1.8; }
-    .pd-title { font-weight: bold; font-size: 13px; line-height: 1.8; color: #0000ff; }
-    .pd-ctrl {
-      position: absolute; right: 8px; top: 8px;
-      background: #d8d8f5; border: 1px solid #7b68c8;
-      padding: 3px 7px; font-size: 8.5px; line-height: 1.7; text-align: right; min-width: 112px;
-    }
-    .pd-ctrl-code { color: #0000ff; font-weight: bold; font-size: 11px; text-align: center; }
-    .pd-ctrl span { color: #333; }
-    .pd-period { width: 100%; table-layout: fixed; border-collapse: collapse; }
-    .pd-period td { font-size: 13px; line-height: 2.6; text-align: center; font-weight: bold; border: 0; }
 
-    @media screen { .prep-doc { display: none; } }
+    /* Rows 1–4: one filled block, #9999ff, boxed in a medium rule. The four
+       lines are cells, each at its row's own height and bottom-aligned as the
+       cells are; the crest and the control box float over them as the
+       workbook's picture and text box do. */
+    .pd-head {
+      position: relative; box-sizing: border-box; height: 107.25pt;
+      background: #9999ff; border: 2px solid #000;
+      font-family: ${HEAD_FONT}; font-weight: bold; color: #000;
+    }
+    .pd-row { display: flex; align-items: flex-end; white-space: nowrap; line-height: 1.1; }
+    .pd-row > span { display: block; transform: scaleX(var(--pd-condense, 1)); }
+    .pd-h1 { height: 30pt; justify-content: center; font-size: 18pt; }
+    .pd-h2 { height: 25.5pt; justify-content: center; font-size: 17pt; }
+    /* "หน่วย" right-aligned in column B; the unit's name centred across the
+       merged C:D. */
+    .pd-unit { height: 23.25pt; font-size: 16pt; }
+    .pd-unit-label { width: 24.11%; text-align: right; transform-origin: right; }
+    .pd-unit-name { width: 50.58%; text-align: center; }
+    /* Left-aligned with a 13-step indent: Excel indents 10pt a step. */
+    .pd-title { height: 28.5pt; padding-left: 130pt; font-size: 18pt; color: #0000ff; }
+    .pd-title > span { transform-origin: left; }
+    /* The crest: from 6pt into A1, 24.7pt down, to 37.5pt into B4. */
+    .pd-logo {
+      position: absolute; left: 6pt; top: 24.7pt;
+      width: 75.7pt; height: 72.7pt; object-fit: contain;
+    }
+    /* The control box: anchored E1→F4, filled #CCC1DA, ruled 0.75pt #7030A0,
+       its text left- and top-aligned inside Excel's default insets. */
+    .pd-ctrl {
+      position: absolute; left: 441.75pt; top: 26.25pt; width: 130.5pt; height: 77.2pt;
+      box-sizing: border-box; padding: 3.6pt 7.2pt;
+      background: #ccc1da; border: 0.75pt solid #7030a0;
+      font-family: ${HEAD_FONT}; font-weight: bold; font-size: 14pt; line-height: 1.13;
+      text-align: left; overflow: visible;
+    }
+    .pd-ctrl > div {
+      white-space: pre; transform: scaleX(var(--pd-ctrl-condense, 1)); transform-origin: left;
+    }
+    .pd-ctrl-code { font-size: 18pt; color: #0000ff; }
+    .pd-ctrl-rev { font: 11pt Calibri, 'Carlito', sans-serif; }
+    .pd-ctrl-date { font-weight: normal; font-family: 'Cordia New', ${HEAD_FONT}; }
+
+    /* Rows 5–7: a 9pt gap, the เดือน/ปี row at 22.5pt in Cordia 16 bold,
+       then 6pt before the table. */
+    .pd-period { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 9pt; }
+    .pd-period td {
+      height: 22.5pt; padding: 0; border: 0; text-align: center; vertical-align: middle;
+      font: bold 16pt ${HEAD_FONT};
+    }
+
+    /* Rows 8–39. The header row is 32.25pt, filled #cc99ff and ruled medium
+       above and below; ครั้งที่ is 12pt and the rest 14pt, TH SarabunPSK bold.
+       Each record row is 21.75pt. The left edge and the line between ครั้งที่
+       and น้ำยาที่จัดเตรียม are medium, as is the line before ผู้จัดเตรียม in
+       the header row; every other rule is thin — the right edge and the
+       bottom included. */
+    .prep-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 6pt; }
+    .prep-table th, .prep-table td {
+      border: 1px solid #000; padding: 0 3pt; color: #000;
+      vertical-align: middle; text-align: center;
+      word-wrap: break-word; overflow-wrap: anywhere;
+      font-family: 'TH SarabunPSK', 'Sarabun', sans-serif; line-height: 1.15;
+    }
+    .prep-table th {
+      height: 32.25pt; background: #cc99ff; font-weight: bold; font-size: 14pt;
+      border-top: 2px solid #000; border-bottom: 2px solid #000;
+    }
+    .prep-table th:first-child { font-size: 12pt; }
+    .prep-table th:nth-child(5) { border-right: 2px solid #000; }
+    .prep-table th:nth-child(-n+2), .prep-table td:nth-child(-n+2) { border-left: 2px solid #000; }
+    .prep-table td { height: 21.75pt; font-size: 14pt; }
+    /* Columns A–C are bold in the workbook's records; the rest regular. */
+    .prep-table td:nth-child(-n+3) { font-weight: bold; }
+
+    /* Row 40: the signature, centred across the merged C:F under a medium
+       rule, 37.5pt tall and bottom-aligned. */
+    .prep-signoff { display: flex; justify-content: flex-end; }
+    .prep-signoff > div {
+      width: 75.88%; height: 37.5pt; box-sizing: border-box; border-top: 2px solid #000;
+      display: flex; align-items: flex-end; justify-content: center;
+      font: bold 16pt 'TH SarabunPSK', 'Sarabun', sans-serif; color: #000;
+    }
+
+    .prep-doc {
+      width: ${SHEET_W_PT}pt; box-sizing: border-box;
+      font-family: 'TH SarabunPSK', 'Sarabun', sans-serif !important;
+    }
+    /* On screen the sheets are present but invisible and take no room — laid
+       out only so their printed height can be measured. */
+    .prep-docs {
+      position: absolute; left: 0; top: 0; width: ${SHEET_W_PT}pt; height: 0;
+      overflow: hidden; visibility: hidden; pointer-events: none;
+    }
   `;
 
   const cardStyle = `background:var(--surface-card); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm);`;
@@ -766,42 +864,38 @@ export function StickerLog({ v }) {
           in the same order and wording, and the single ผู้ดูแล / ควบคุม
           signature. Anyone comparing a printout against the workbook should
           find nothing to reconcile. */}
+      <div ref={sheetsRef} className="prep-docs" aria-hidden="true">
       {printSheets.map((sheet) => {
       const sheetManualCount = sheet.rows.filter(r => r.isManual).length;
       return (
       <div
         key={sheet.key}
         className="prep-doc"
-        style={css(`color:#000; font-family:var(--font-body); --pd-condense:${headCondense};`)}
+        style={css(`color:#000; font-family:var(--font-body); --pd-condense:${headCondense}; --pd-ctrl-condense:${ctrlCondense};`)}
       >
-        {/* The header is a filled block, not an outline: rows 1–4 carry a
-            solid #9999ff, the form name is set in blue on it, and the sheet
-            is headed by the hospital crest on the left and the document
-            control box on the right. Both of those are floating objects in
-            the workbook rather than cells, which is why the first pass — which
-            read cells — reproduced the words and none of the furniture. */}
+        {/* Rows 1–4 of the sheet: a filled block carrying the four heading
+            lines, with the hospital crest and the document-control box
+            floating over it — both are drawing objects in the workbook, not
+            cells. */}
         <div className="pd-head">
-          {/* The hospital crest, not the laboratory's own badge — the form is
-              issued by the hospital. Cut from the roundel embedded in
-              tuh_lab_logo_circle.png, which already carried it. */}
-          <img className="pd-logo" src="/assets/tuh_crest.png" alt="" />
-          <div className="pd-headtext">
-            <div className="pd-h1">ศูนย์ห้องปฏิบัติการทางการแพทย์&nbsp;&nbsp;โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ</div>
-            <div className="pd-h2">งานห้องปฏิบัติการเทคนิคการแพทย์</div>
-            <div className="pd-unit">
-              <span>หน่วย</span>
-              <span style={css(`margin-left:28px;`)}>ศูนย์ปฏิบัติการตรวจวินิจฉัยทางการแพทย์</span>
-            </div>
-            <div className="pd-title">แบบฟอร์มบันทึกการจัดเตรียมน้ำยา</div>
+          <div className="pd-row pd-h1"><span>ศูนย์ห้องปฏิบัติการทางการแพทย์&nbsp;&nbsp;โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ</span></div>
+          <div className="pd-row pd-h2"><span>งานห้องปฏิบัติการเทคนิคการแพทย์</span></div>
+          <div className="pd-row pd-unit">
+            <span className="pd-unit-label">หน่วย</span>
+            <span className="pd-unit-name">ศูนย์ปฏิบัติการตรวจวินิจฉัยทางการแพทย์</span>
           </div>
-          {/* Verbatim from the form. The page number is the form's own "1/1",
-              not a running count — it is part of the document's identity in
-              the quality system, not a description of this printout. */}
+          <div className="pd-row pd-title"><span>แบบฟอร์มบันทึกการจัดเตรียมน้ำยา</span></div>
+          {/* The hospital crest — the same roundel the workbook embeds, at a
+              higher resolution than the copy inside the .xls. */}
+          <img className="pd-logo" src="/assets/tuh_crest.png" alt="" />
+          {/* Verbatim from the workbook's text box, spaces included. The page
+              number is the form's own "1/1", not a running count — it is part
+              of the document's identity in the quality system. */}
           <div className="pd-ctrl">
             <div className="pd-ctrl-code">FM-09-157-07-020</div>
-            <div><span>ฉบับที่ :</span> R07E01</div>
-            <div><span>หน้าที่ :</span> 1/1</div>
-            <div><span>เริ่มใช้ :</span> 1 เมษายน 2568</div>
+            <div>{'ฉบับที่  :  '}<span className="pd-ctrl-rev">R07E01</span></div>
+            <div>{'   หน้าที่  :  1/1'}</div>
+            <div>{'   เริ่มใช้  :  '}<span className="pd-ctrl-date">1 เมษายน 2568</span></div>
           </div>
         </div>
 
@@ -811,9 +905,9 @@ export function StickerLog({ v }) {
             workbook, rather than floating centred as a group. */}
         <table className="pd-period">
           <colgroup>
-            <col style={{ width: '7.7%' }} /><col style={{ width: '16.4%' }} />
-            <col style={{ width: '37.9%' }} /><col style={{ width: '12.6%' }} />
-            <col style={{ width: '12.6%' }} /><col style={{ width: '12.8%' }} />
+            <col style={{ width: '7.69%' }} /><col style={{ width: '16.43%' }} />
+            <col style={{ width: '37.94%' }} /><col style={{ width: '12.65%' }} />
+            <col style={{ width: '12.65%' }} /><col style={{ width: '12.64%' }} />
           </colgroup>
           <tbody>
             <tr>
@@ -829,14 +923,14 @@ export function StickerLog({ v }) {
         <table className="prep-table">
           <thead>
             <tr>
-              {/* Widths taken from the workbook's own columns, to the tenth
-                  of a percent: A 7.7 · B 16.4 · C 37.9 · D/E/F 12.6 each. */}
-              <th style={{ width: '7.7%' }}>ครั้งที่</th>
-              <th style={{ width: '16.4%' }}>น้ำยาที่จัดเตรียม</th>
-              <th style={{ width: '37.9%' }}>รายการน้ำยาตรวจวิเคราะห์, รายการน้ำยาอื่นๆ</th>
-              <th style={{ width: '12.6%' }}>วันที่จัดเตรียม</th>
-              <th style={{ width: '12.6%' }}>วันหมดอายุ</th>
-              <th style={{ width: '12.8%' }}>ผู้จัดเตรียม</th>
+              {/* Widths from the workbook's own columns — 59 · 126 · 291 ·
+                  97 · 97 · 97 px of its 767. */}
+              <th style={{ width: '7.69%' }}>ครั้งที่</th>
+              <th style={{ width: '16.43%' }}>น้ำยาที่จัดเตรียม</th>
+              <th style={{ width: '37.94%' }}>รายการน้ำยาตรวจวิเคราะห์, รายการน้ำยาอื่นๆ</th>
+              <th style={{ width: '12.65%' }}>วันที่จัดเตรียม</th>
+              <th style={{ width: '12.65%' }}>วันหมดอายุ</th>
+              <th style={{ width: '12.64%' }}>ผู้จัดเตรียม</th>
             </tr>
           </thead>
           <tbody>
@@ -864,14 +958,10 @@ export function StickerLog({ v }) {
           </tbody>
         </table>
 
-        {/* One signature, as on the form. */}
-        {/* The workbook rules a heavy line above the signature, spanning
-            columns C to F — the right-hand 76% of the sheet, not the whole
-            width. The signature hangs under that rule, not centred on it. */}
-        <div className="prep-signoff" style={css(`margin-top:26px; display:flex; justify-content:flex-end;`)}>
-          <div style={css(`width:76%; border-top:2px solid #000; padding-top:6px; font-size:12px; color:#000; text-align:center;`)}>
-            ลงชื่อ …………………………………………..&nbsp;(ผู้ดูแล / ควบคุม)
-          </div>
+        {/* One signature, as on the form: row 40, merged C:F under a medium
+            rule. The text is the workbook's cell, character for character. */}
+        <div className="prep-signoff">
+          <div><span style={{ whiteSpace: 'pre' }}>{'ลงชื่อ ………………………………………….. (ผู้ดูแล / ควบคุม)'}</span></div>
         </div>
 
         {scopeIsNarrowed && (
@@ -895,6 +985,7 @@ export function StickerLog({ v }) {
       </div>
       );
       })}
+      </div>
     </div>
   );
 }
