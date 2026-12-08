@@ -197,3 +197,52 @@ export const DUPLICATE_SUBMIT_ERROR =
 export function nowStr() {
   return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
 }
+
+// ── activity log ──────────────────────────────────────────────────────────
+// Records what someone did (see migrations/0029_activity_log.sql). Never
+// throws: a missing log row must not fail the sign-in or save it describes.
+// `who` defaults to the signed-in user; sign-in itself passes the account.
+
+// "iPad · Safari", "Windows · Chrome" — enough to tell devices apart in the log.
+function deviceOf(request) {
+  const ua = (request && request.headers.get('User-Agent')) || '';
+  const os = /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /CriOS|Chrome\//.test(ua) ? 'Chrome'
+    : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' · ') || ua.slice(0, 60);
+}
+
+// Thai names for the activity log, so a reader sees "หัวหน้าคลังน้ำยา" rather
+// than the role id. Mirrors App.ROLES() / App.PERM_LABELS().
+export const ROLE_TH = { admin: 'ผู้ดูแลระบบ', supervisor: 'หัวหน้าคลังน้ำยา', technician: 'นักเทคนิคการแพทย์', viewer: 'ผู้ดูข้อมูล' };
+export const PERM_TH = {
+  view: 'ดูคลังน้ำยาและประวัติ', receive: 'รับน้ำยาเข้าคลัง', issue: 'เบิกจ่ายน้ำยา', manage: 'จัดการข้อมูลน้ำยา',
+  ack: 'จัดการการแจ้งเตือน', users: 'จัดการผู้ใช้และสิทธิ์', settings: 'ตั้งค่าเกณฑ์ของระบบ',
+};
+const th = (map, k) => map[k] || k;
+export const roleTh = (k) => th(ROLE_TH, k);
+export const permTh = (k) => th(PERM_TH, k);
+
+export async function logActivity(context, { category, action, detail = null, who = null }) {
+  try {
+    const { env, request } = context;
+    let username = who && who.username, name = who && who.name, role = who && who.role;
+    if (!username) {
+      const auth = context.data && context.data.auth;
+      if (auth) {
+        username = auth.username; role = auth.role;
+        const row = await env.DB.prepare('SELECT name FROM users WHERE username = ?').bind(auth.username).first();
+        name = row && row.name;
+      }
+    }
+    await env.DB.prepare(
+      `INSERT INTO activity_log (at, username, name, role, category, action, detail, ip, device)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      nowStr(), username || null, name || null, role || null, category, action,
+      detail == null ? null : String(detail).slice(0, 500),
+      (request && request.headers.get('CF-Connecting-IP')) || null, deviceOf(request),
+    ).run();
+  } catch (e) { /* best effort */ }
+}

@@ -1,4 +1,4 @@
-import { requirePerm, hashPassword, json, actorName, nowStr } from './_lib.js';
+import { requirePerm, hashPassword, json, actorName, nowStr, logActivity, roleTh } from './_lib.js';
 
 // หัวหน้าหมวดงาน (section head) is a title, not a permission role: the person
 // whose name and signature go on documents that need the section head's
@@ -48,6 +48,7 @@ export async function onRequestPost(context) {
       `INSERT INTO users (username, name, role, initials, color, password)
        VALUES (?, ?, ?, ?, ?, ?)`
     ).bind(uname, name, role, initials, color, hashed).run();
+    await logActivity(context, { category: 'USERS', action: 'USER_CREATE', detail: `${uname} · ${name} (${roleTh(role)})` });
 
     return json({ username: uname, name, role, initials, color }, 201);
   } catch (err) {
@@ -64,7 +65,7 @@ export async function onRequestDelete(context) {
     const username = new URL(request.url).searchParams.get('username');
     if (!username) return json({ error: 'Missing username' }, 400);
 
-    const target = await env.DB.prepare('SELECT role FROM users WHERE username = ?').bind(username).first();
+    const target = await env.DB.prepare('SELECT role, name FROM users WHERE username = ?').bind(username).first();
     if (target && target.role === 'admin') {
       // Same reasoning as POST: a non-admin holding `users` must not be able to
       // remove the admins and take over the system.
@@ -78,6 +79,7 @@ export async function onRequestDelete(context) {
     await env.DB.prepare('DELETE FROM users WHERE username = ?').bind(username).run();
     await env.DB.prepare('DELETE FROM sessions WHERE username = ?').bind(username).run();
     await env.DB.prepare('DELETE FROM app_settings WHERE key = ? AND value = ?').bind(SECTION_HEAD, username).run();
+    await logActivity(context, { category: 'USERS', action: 'USER_DELETE', detail: target ? `${username} · ${target.name} (${roleTh(target.role)})` : username });
     return json({ success: true, username });
   } catch (err) {
     return json({ error: err.message }, 500);
@@ -140,6 +142,15 @@ export async function onRequestPut(context) {
     // it applies now rather than when their session happens to expire.
     if (role !== target.role) stmts.push(env.DB.prepare('DELETE FROM sessions WHERE username = ?').bind(username));
     await env.DB.batch(stmts);
+    const changes = [
+      name !== target.name ? `ชื่อ ${target.name} → ${name}` : '',
+      initials !== target.initials ? `อักษรย่อ ${target.initials} → ${initials}` : '',
+      role !== target.role ? `บทบาท ${roleTh(target.role)} → ${roleTh(role)}` : '',
+      b.password ? 'ตั้งรหัสผ่านใหม่' : '',
+      typeof b.signature === 'string' ? (b.signature ? 'เปลี่ยนลายมือชื่อ' : 'ลบลายมือชื่อ') : '',
+      b.sectionHead === true ? 'ตั้งเป็นหัวหน้าหมวดงาน' : '',
+    ].filter(Boolean);
+    if (changes.length) await logActivity(context, { category: 'USERS', action: 'USER_EDIT', detail: `${username}: ${changes.join(' · ')}` });
     return json({ success: true, username, name, initials, role });
   } catch (err) {
     return json({ error: err.message }, 500);

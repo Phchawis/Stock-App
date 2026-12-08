@@ -333,6 +333,14 @@ export function Sidebar({ v }) {
             <span style={css(`flex:1;`)}>บันทึกการเตรียมน้ำยา</span>
           </button>
 
+          {/* Admin and store supervisor only — the server refuses everyone else too. */}
+          {v.canViewActivity && (
+            <button onClick={go.activity} className="sidebar-btn-item" style={css(`background:${nav.actBg}; color:${nav.actFg};`)}>
+              <span style={css(`width:22px; height:22px; display:grid; place-items:center; color:${nav.actIc};`)}>🕵️</span>
+              <span style={css(`flex:1;`)}>ประวัติการใช้งานระบบ</span>
+            </button>
+          )}
+
           <div className="sidebar-section-title" style={css(`margin-top:10px;`)}>การทำงาน</div>
           
           <button onClick={() => { v.closeSidebar(); openReceive(); }} className="sidebar-op-receive">

@@ -804,6 +804,24 @@ export function Help({ v }) {
                 </div>
               </div>
 
+              {/* Activity log */}
+              <div style={css(`background:var(--slate-50); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); padding:20px; box-sizing:border-box;`)}>
+                <div style={css(`font:var(--fw-bold) var(--text-sm)/1.2 var(--font-display); color:var(--text-primary); margin-bottom:12px; display:flex; align-items:center; gap:8px;`)}>
+                  <span>🕵️</span> ประวัติการใช้งานระบบ (Activity Log)
+                </div>
+                <div style={css(`display:flex; flex-direction:column; gap:10px; font-size:var(--text-xs); color:var(--text-secondary); line-height:1.5;`)}>
+                  <div><strong>ดูได้เฉพาะผู้ดูแลระบบและหัวหน้าคลังน้ำยา</strong> — เมนู <strong>ประวัติการใช้งานระบบ</strong> จะไม่แสดงสำหรับบทบาทอื่น และเซิร์ฟเวอร์ปฏิเสธการเรียกดูด้วย
+                    <ul style={css(`margin:4px 0; padding-left:14px;`)}>
+                      <li><strong>เข้า–ออกระบบ</strong>: เข้าสู่ระบบ ออกจากระบบ เข้าสู่ระบบไม่สำเร็จ (รหัสผิด/ไม่มีชื่อผู้ใช้) และการถูกระงับชั่วคราว พร้อมอุปกรณ์และ IP</li>
+                      <li><strong>ผู้ใช้และสิทธิ์</strong>: เพิ่ม/แก้ไข/ลบผู้ใช้ เปลี่ยนบทบาท ตั้งรหัสผ่านใหม่ และการเปลี่ยนสิทธิ์การใช้งาน</li>
+                      <li><strong>ทะเบียนน้ำยา</strong>: เพิ่มน้ำยาใหม่ และแก้ไขข้อมูลน้ำยา (บอกว่าช่องไหนเปลี่ยนจากอะไรเป็นอะไร)</li>
+                      <li><strong>รับ–เบิก–ปรับยอด</strong>, <strong>สติกเกอร์</strong> และ <strong>ระบบ</strong> (สำรอง/กู้คืนข้อมูล แก้เลข Lot ลบน้ำยา แอปขัดข้อง) ดึงมารวมไว้ในไทม์ไลน์เดียวกัน</li>
+                      <li>เลือกช่วงวันที่ (ค่าเริ่มต้น 30 วันล่าสุด) กดหมวดเพื่อกรอง หรือพิมพ์ค้นหาชื่อผู้ใช้/รายละเอียด</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+
               {/* Section 2: PWA Installation */}
               <div style={css(`background:var(--slate-50); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); padding:20px; box-sizing:border-box;`)}>
                 <div style={css(`font:var(--fw-bold) var(--text-sm)/1.2 var(--font-display); color:var(--text-primary); margin-bottom:12px; display:flex; align-items:center; gap:8px;`)}>

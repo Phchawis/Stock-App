@@ -1,4 +1,4 @@
-import { requirePerm, json, actorName, nowStr } from './_lib.js';
+import { requirePerm, json, actorName, nowStr, logActivity } from './_lib.js';
 
 export async function onRequestGet(context) {
   try {
@@ -54,6 +54,7 @@ export async function onRequestPost(context) {
       code, th, en || th, cat, unit, subUnit || '', testsPerUnit || null, storage,
       min, reorder !== undefined ? reorder : min, supplier || 'i-med', img || '/reagent_placeholder.png', instrument, kind
     ).run();
+    await logActivity(context, { category: 'REAGENTS', action: 'REAGENT_CREATE', detail: `${code} · ${th} (${kind})` });
 
     return json({
       id: result.meta.last_row_id,
@@ -87,6 +88,7 @@ export async function onRequestPut(context) {
       ...(has('instrument') ? [['instrument', cleanInstrument(b.instrument)]] : []),
       ...(has('kind') ? [['kind', cleanKind(b.kind)]] : []),
     ];
+    const before = await env.DB.prepare('SELECT * FROM reagents WHERE id = ?').bind(id).first();
     await env.DB.prepare(
       `UPDATE reagents
        SET th = ?, en = ?, cat = ?, unit = ?, subUnit = ?, testsPerUnit = ?, storage = ?, min_qty = ?, reorder_qty = ?, supplier = ?, img = ?${extra.map(([c]) => `, ${c} = ?`).join('')}
@@ -96,6 +98,17 @@ export async function onRequestPut(context) {
       min, reorder !== undefined ? reorder : min, supplier, img || '/reagent_placeholder.png',
       ...extra.map(([, v]) => v), id
     ).run();
+    if (before) {
+      // Which fields changed, in words; the photo only as "รูปภาพ".
+      const after = { th, en: en || th, cat, unit, storage, min_qty: min, reorder_qty: reorder !== undefined ? reorder : min, supplier, ...Object.fromEntries(extra) };
+      const labels = { th: 'ชื่อ', en: 'ชื่ออังกฤษ', cat: 'หมวดงาน', unit: 'หน่วย', storage: 'การเก็บ', min_qty: 'Min', reorder_qty: 'แนะนำสั่ง', supplier: 'ผู้จำหน่าย', instrument: 'เครื่อง', kind: 'ประเภท' };
+      const changes = Object.keys(after).filter(k => String(after[k] ?? '') !== String(before[k] ?? ''))
+        .map(k => `${labels[k] || k} ${before[k] ?? '—'} → ${after[k] ?? '—'}`);
+      if ((img || '/reagent_placeholder.png') !== before.img) changes.push('รูปภาพ');
+      if (changes.length) {
+        await logActivity(context, { category: 'REAGENTS', action: 'REAGENT_EDIT', detail: `${before.code} · ${before.th}: ${changes.join(' · ')}` });
+      }
+    }
     return json({ success: true, id });
   } catch (err) {
     return json({ error: err.message }, 500);

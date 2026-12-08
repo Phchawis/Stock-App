@@ -570,6 +570,10 @@ class App extends React.Component {
 
   // Stickers waiting to be printed: queued by a lot correction made during a
   // count (usually on a tablet, away from the label printer).
+  // A class field so the screen gets the same function on every render —
+  // ActivityLog keys its reload effect on it.
+  fetchActivity = (query) => this.api(`/api/activity?${query}`);
+
   async fetchStickerQueue() {
     try {
       const res = await this.api('/api/sticker_queue');
@@ -2025,8 +2029,9 @@ class App extends React.Component {
       stock_count: ['ตรวจนับคลัง (Stock Count)', 'บันทึกยอดการตรวจนับน้ำยาจริงประจำสัปดาห์หรือเดือน'],
       create_sticker: ['สร้างสติกเกอร์ (Sticker Generator)', 'แบบฟอร์มออกแบบและพิมพ์สติกเกอร์สำหรับขวดน้ำยาและสติกเกอร์แบ่งส่วน'],
       sticker_log: ['บันทึกการเตรียมน้ำยา', 'ทะเบียนฉลากที่ดาวน์โหลด/พิมพ์ สำหรับใช้อ้างอิงตอนตรวจประเมิน'],
+      activity: ['ประวัติการใช้งานระบบ', 'ใครเข้าระบบ แก้ไข หรือทำรายการอะไร เมื่อไหร่ (Activity Log)'],
     };
-    const ns = { dash: this.navStyle('dashboard'), inv: this.navStyle('inventory'), rlist: this.navStyle('reagent_lists'), al: this.navStyle('alerts'), au: this.navStyle('audit'), pm: this.navStyle('perms'), help: this.navStyle('help'), sc: this.navStyle('stock_count'), cs: this.navStyle('create_sticker'), sl: this.navStyle('sticker_log') };
+    const ns = { dash: this.navStyle('dashboard'), inv: this.navStyle('inventory'), rlist: this.navStyle('reagent_lists'), al: this.navStyle('alerts'), au: this.navStyle('audit'), pm: this.navStyle('perms'), help: this.navStyle('help'), sc: this.navStyle('stock_count'), cs: this.navStyle('create_sticker'), sl: this.navStyle('sticker_log'), act: this.navStyle('activity') };
     const alerts = this.buildAlerts(crit);
 
     // Reorder report rows — every reagent currently at/under its reorder point,
@@ -2359,11 +2364,12 @@ class App extends React.Component {
         helpBg: ns.help.bg, helpFg: ns.help.fg, helpIc: ns.help.ic,
         scBg: ns.sc.bg, scFg: ns.sc.fg, scIc: ns.sc.ic,
         csBg: ns.cs.bg, csFg: ns.cs.fg, csIc: ns.cs.ic,
-        slBg: ns.sl.bg, slFg: ns.sl.fg, slIc: ns.sl.ic,
+        slBg: ns.sl.bg, slFg: ns.sl.fg, slIc: ns.sl.ic, actBg: ns.act.bg, actFg: ns.act.fg, actIc: ns.act.ic,
         alertCount: alerts.filter(a => !a.isOrdered).length },
-      go: { dashboard: () => this.nav('dashboard'), inventory: () => this.nav('inventory'), reagentLists: () => this.nav('reagent_lists'), alerts: () => this.nav('alerts'), audit: () => this.nav('audit'), perms: () => this.nav('perms'), help: () => this.nav('help'), stockCount: () => this.nav('stock_count'), createSticker: () => this.nav('create_sticker'), stickerLog: () => this.nav('sticker_log'),
+      go: { dashboard: () => this.nav('dashboard'), inventory: () => this.nav('inventory'), reagentLists: () => this.nav('reagent_lists'), alerts: () => this.nav('alerts'), audit: () => this.nav('audit'), perms: () => this.nav('perms'), help: () => this.nav('help'), stockCount: () => this.nav('stock_count'), createSticker: () => this.nav('create_sticker'), stickerLog: () => this.nav('sticker_log'), activity: () => this.nav('activity'),
         alertsLink: (e) => { e.preventDefault(); this.nav('alerts'); }, auditLink: (e) => { e.preventDefault(); this.nav('audit'); } },
-      isDash: dn === 'dashboard', isInv: dn === 'inventory', isReagentLists: dn === 'reagent_lists', isAlerts: dn === 'alerts', isAudit: dn === 'audit', isPerms: dn === 'perms', isHelp: dn === 'help', isStockCount: dn === 'stock_count', isCreateSticker: dn === 'create_sticker', isStickerLog: dn === 'sticker_log',
+      isDash: dn === 'dashboard', isInv: dn === 'inventory', isReagentLists: dn === 'reagent_lists', isAlerts: dn === 'alerts', isAudit: dn === 'audit', isPerms: dn === 'perms', isHelp: dn === 'help', isStockCount: dn === 'stock_count', isCreateSticker: dn === 'create_sticker', isStickerLog: dn === 'sticker_log', isActivity: dn === 'activity' && (S.role === 'admin' || S.role === 'supervisor'),
+      canViewActivity: S.role === 'admin' || S.role === 'supervisor', fetchActivity: this.fetchActivity,
       // Fallback, not decoration: a view name with no entry here used to
       // throw inside renderVals, and a throw in renderVals takes the whole
       // app down to a blank screen with no way back except a reload. A

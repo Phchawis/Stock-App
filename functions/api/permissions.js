@@ -1,4 +1,4 @@
-import { requirePerm, json } from './_lib.js';
+import { requirePerm, json, logActivity, roleTh, permTh } from './_lib.js';
 
 // GET /api/permissions — role→perm matrix, e.g. { admin: { view:1, ... }, ... }
 export async function onRequestGet(context) {
@@ -25,6 +25,7 @@ export async function onRequestPut(context) {
       `INSERT INTO permissions (role, perm, allowed) VALUES (?, ?, ?)
        ON CONFLICT(role, perm) DO UPDATE SET allowed = excluded.allowed`
     ).bind(role, perm, allowed ? 1 : 0).run();
+    await logActivity(context, { category: 'USERS', action: 'PERM_CHANGE', detail: `${roleTh(role)} · ${permTh(perm)} → ${allowed ? 'อนุญาต' : 'ไม่อนุญาต'}` });
     return json({ success: true, role, perm, allowed: allowed ? 1 : 0 });
   } catch (err) {
     return json({ error: err.message }, 500);

@@ -11,6 +11,7 @@ import { Help } from '../screens/Help.jsx';
 import { StockCount } from '../screens/StockCount.jsx';
 import { CreateStickerForm } from '../screens/CreateStickerForm.jsx';
 import { StickerLog } from '../screens/StickerLog.jsx';
+import { ActivityLog } from '../screens/ActivityLog.jsx';
 
 export function Main({ v }) {
   const {
@@ -216,6 +217,7 @@ export function Main({ v }) {
         <StockCount v={v} />
         <CreateStickerForm v={v} />
         <StickerLog v={v} />
+        <ActivityLog v={v} />
       </main>
     </div>
   );
