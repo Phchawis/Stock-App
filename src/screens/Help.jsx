@@ -227,7 +227,7 @@ export function Help({ v }) {
                     <strong style={css(`font:var(--fw-bold) var(--text-sm)/1 var(--font-body); color:var(--text-primary);`)}>Technician (เจ้าหน้าที่)</strong>
                   </div>
                   <p style={css(`font:var(--text-2xs)/1.5 var(--font-body); color:var(--text-secondary); margin:0;`)}>
-                    เบิกจ่ายน้ำยา (สแกน QR) พิมพ์สติกเกอร์ ดูสถานะคลังและการแจ้งเตือน ช่วยตรวจนับ และกด "แจ้งหัวหน้างาน" เมื่อพบเลข Lot ไม่ตรงฉลาก
+                    เบิกจ่ายน้ำยา (สแกน QR) ตัดจำหน่ายน้ำยาที่หมดอายุ/ชำรุด/ใช้ไม่ทัน พิมพ์สติกเกอร์ ดูสถานะคลังและการแจ้งเตือน ช่วยตรวจนับ และกด "แจ้งหัวหน้างาน" เมื่อพบเลข Lot ไม่ตรงฉลาก
                   </p>
                 </div>
 
@@ -595,12 +595,12 @@ export function Help({ v }) {
                   <span style={css(`color:var(--red-600);`)}>🗑️</span> 1. การตัดจำหน่ายน้ำยาหมดอายุ/ชำรุด (DISPOSE)
                 </div>
                 <div style={css(`display:flex; flex-direction:column; gap:10px; font-size:var(--text-xs); color:var(--text-secondary); line-height:1.5;`)}>
-                  <div><strong>กรณีใช้งาน:</strong> เมื่อน้ำยาหมดอายุคาคลัง หรือเกิดการแตกร้าว ปนเปื้อน หรือเสื่อมสภาพก่อนเบิกใช้งานปกติ</div>
+                  <div><strong>กรณีใช้งาน:</strong> เมื่อน้ำยาหมดอายุคาคลัง ใช้ไม่ทันจนต้องคืนบริษัท หรือเกิดการแตกร้าว ปนเปื้อน หรือเสื่อมสภาพก่อนเบิกใช้งานปกติ</div>
                   <div><strong>ขั้นตอนดำเนินการ:</strong>
                     <ol style={css(`margin:6px 0 0 0; padding-left:18px; display:flex; flex-direction:column; gap:4px; color:var(--text-primary);`)}>
                       <li>ไปที่หน้า <strong>คลังน้ำยา (Inventory)</strong> คลิกรายการน้ำยาที่ต้องการ</li>
                       <li>ดูที่ตารางรายการ Lot ค้นหา Lot ที่หมดอายุหรือชำรุด</li>
-                      <li>คลิกปุ่ม <strong>"🗑️ ตัดจำหน่าย"</strong> (เฉพาะ Admin/Supervisor)</li>
+                      <li>คลิกปุ่ม <strong>"🗑️ ตัดจำหน่าย"</strong> (ทุกบทบาทยกเว้นผู้ดูข้อมูล — ผู้ดูแลระบบปรับได้ที่หน้าสิทธิ์)</li>
                       <li>ระบุจำนวนกล่อง/ขวดที่ต้องการคัดทิ้ง และเลือกสาเหตุ (เช่น หมดอายุ, เสื่อมสภาพ/ชำรุด)</li>
                       <li>กด <strong>"ยืนยันตัดจำหน่าย"</strong> ระบบจะตัดสต็อกและสร้างประวัติประเภท `DISPOSE`</li>
                     </ol>

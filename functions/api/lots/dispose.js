@@ -1,7 +1,7 @@
 import { requirePerm, actorName, nowStr, json } from '../_lib.js';
 
 export async function onRequestPost(context) {
-  const denied = await requirePerm(context, { perm: 'manage' });
+  const denied = await requirePerm(context, { perm: 'dispose' });
   if (denied) return denied;
   const { env, request } = context;
   try {

@@ -45,6 +45,7 @@ export function DisposeLotModal({ v }) {
               style={css(`width:100%; padding:10px 12px; border:1px solid var(--border-default); border-radius:var(--radius-md); background:var(--white); color:var(--text-primary); font-size:var(--text-sm); font-family:var(--font-body);`)}
             >
               <option value="หมดอายุ">หมดอายุ (Expired)</option>
+              <option value="ใช้ไม่ทัน/คืนบริษัท">ใช้ไม่ทัน/คืนบริษัท (Unused / Returned)</option>
               <option value="เสื่อมสภาพ/ชำรุด">เสื่อมสภาพ/ชำรุด (Damaged)</option>
               <option value="ตรวจวิเคราะห์ล้มเหลว/ซ้ำ">ตรวจวิเคราะห์ล้มเหลว/ซ้ำ (QC/Calibration fail)</option>
               <option value="อื่นๆ">อื่นๆ (ระบุในรายละเอียดเพิ่มเติม...)</option>

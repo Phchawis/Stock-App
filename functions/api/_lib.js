@@ -217,7 +217,7 @@ function deviceOf(request) {
 // than the role id. Mirrors App.ROLES() / App.PERM_LABELS().
 export const ROLE_TH = { admin: 'ผู้ดูแลระบบ', supervisor: 'หัวหน้าคลังน้ำยา', technician: 'นักเทคนิคการแพทย์', viewer: 'ผู้ดูข้อมูล' };
 export const PERM_TH = {
-  view: 'ดูคลังน้ำยาและประวัติ', receive: 'รับน้ำยาเข้าคลัง', issue: 'เบิกจ่ายน้ำยา', manage: 'จัดการข้อมูลน้ำยา',
+  view: 'ดูคลังน้ำยาและประวัติ', receive: 'รับน้ำยาเข้าคลัง', issue: 'เบิกจ่ายน้ำยา', dispose: 'ตัดจำหน่ายน้ำยา', manage: 'จัดการข้อมูลน้ำยา',
   ack: 'จัดการการแจ้งเตือน', users: 'จัดการผู้ใช้และสิทธิ์', settings: 'ตั้งค่าเกณฑ์ของระบบ',
 };
 const th = (map, k) => map[k] || k;

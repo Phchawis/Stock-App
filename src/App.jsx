@@ -461,10 +461,10 @@ class App extends React.Component {
   }
   ROLES() {
     return [
-      { id: 'admin', th: 'ผู้ดูแลระบบ', en: 'Administrator', name: 'ทนพ. ธนวัฒน์ ผู้ดูแลระบบ', initials: 'ธว', color: '#0E6A85', perms: { view: 1, receive: 1, issue: 1, manage: 1, ack: 1, users: 1, settings: 1 } },
-      { id: 'supervisor', th: 'หัวหน้าคลังน้ำยา', en: 'Store Supervisor', name: 'หัวหน้าคลังน้ำยา', initials: 'บว', color: '#3D6291', perms: { view: 1, receive: 1, issue: 1, manage: 1, ack: 1, users: 0, settings: 0 } },
-      { id: 'technician', th: 'นักเทคนิคการแพทย์', en: 'Medical Technologist', name: 'ทนพ. สมชาย ใจดี', initials: 'สช', color: '#217A4B', perms: { view: 1, receive: 0, issue: 1, manage: 0, ack: 1, users: 0, settings: 0 } },
-      { id: 'viewer', th: 'ผู้ดูข้อมูล', en: 'Viewer', name: 'คุณวิภา (ผู้สังเกตการณ์)', initials: 'วภ', color: '#556A77', perms: { view: 1, receive: 0, issue: 0, manage: 0, ack: 0, users: 0, settings: 0 } },
+      { id: 'admin', th: 'ผู้ดูแลระบบ', en: 'Administrator', name: 'ทนพ. ธนวัฒน์ ผู้ดูแลระบบ', initials: 'ธว', color: '#0E6A85', perms: { view: 1, receive: 1, issue: 1, dispose: 1, manage: 1, ack: 1, users: 1, settings: 1 } },
+      { id: 'supervisor', th: 'หัวหน้าคลังน้ำยา', en: 'Store Supervisor', name: 'หัวหน้าคลังน้ำยา', initials: 'บว', color: '#3D6291', perms: { view: 1, receive: 1, issue: 1, dispose: 1, manage: 1, ack: 1, users: 0, settings: 0 } },
+      { id: 'technician', th: 'นักเทคนิคการแพทย์', en: 'Medical Technologist', name: 'ทนพ. สมชาย ใจดี', initials: 'สช', color: '#217A4B', perms: { view: 1, receive: 0, issue: 1, dispose: 1, manage: 0, ack: 1, users: 0, settings: 0 } },
+      { id: 'viewer', th: 'ผู้ดูข้อมูล', en: 'Viewer', name: 'คุณวิภา (ผู้สังเกตการณ์)', initials: 'วภ', color: '#556A77', perms: { view: 1, receive: 0, issue: 0, dispose: 0, manage: 0, ack: 0, users: 0, settings: 0 } },
     ];
   }
   PERM_LABELS() {
@@ -472,6 +472,7 @@ class App extends React.Component {
       { key: 'view', label: 'ดูคลังน้ำยาและประวัติการเคลื่อนไหว' },
       { key: 'receive', label: 'รับน้ำยาเข้าคลัง (Receive)' },
       { key: 'issue', label: 'เบิกจ่ายน้ำยาแบบหมดอายุก่อน–เบิกก่อน' },
+      { key: 'dispose', label: 'ตัดจำหน่ายน้ำยา (หมดอายุ/ชำรุด/ใช้ไม่ทัน)' },
       { key: 'manage', label: 'จัดการข้อมูลน้ำยา (Master)' },
       { key: 'ack', label: 'รับทราบ/จัดการการแจ้งเตือน' },
       { key: 'users', label: 'จัดการผู้ใช้และสิทธิ์' },
@@ -1216,7 +1217,7 @@ class App extends React.Component {
   }
 
   openDisposeLot(reagentId, lotId) {
-    if (!this.can('manage')) { this.showToast('บทบาทนี้ไม่มีสิทธิ์ตัดจำหน่ายน้ำยา', 'warn'); return; }
+    if (!this.can('dispose')) { this.showToast('บทบาทนี้ไม่มีสิทธิ์ตัดจำหน่ายน้ำยา', 'warn'); return; }
     const l = this.state.lots.find(x => x.id === lotId);
     if (!l) return;
     this.setState({
@@ -1238,7 +1239,7 @@ class App extends React.Component {
     }
   }
   async submitDisposeLot() {
-    if (!this.can('manage')) { this.showToast('บทบาทนี้ไม่มีสิทธิ์ตัดจำหน่ายน้ำยา', 'warn'); return; }
+    if (!this.can('dispose')) { this.showToast('บทบาทนี้ไม่มีสิทธิ์ตัดจำหน่ายน้ำยา', 'warn'); return; }
     const id = this.state.disposalLotId;
     const f = this.state.dispForm;
     const qty = +f.qty;
@@ -2354,7 +2355,7 @@ class App extends React.Component {
       downloadStickers: (jobs) => this.downloadStickers(jobs),
       roleCards: this.ROLES().map(r => ({ id: r.id, th: r.th, en: r.en, initials: r.initials, color: r.color, onLogin: () => this.login(r.id),
         permCount: this.PERM_LABELS().filter(p => this.state.perms[r.id][p.key]).length,
-        summary: ({ admin: 'เข้าถึงและจัดการได้ทุกส่วนของระบบ รวมถึงการจัดการผู้ใช้และการตั้งค่า', supervisor: 'รับเข้า–เบิกจ่าย จัดการข้อมูลน้ำยา และรับทราบการแจ้งเตือน', technician: 'เบิกจ่ายแบบหมดอายุก่อน–เบิกก่อน ดูคลัง และรับทราบการแจ้งเตือน', viewer: 'ดูข้อมูลคลังน้ำยาและประวัติได้อย่างเดียว' })[r.id] })),
+        summary: ({ admin: 'เข้าถึงและจัดการได้ทุกส่วนของระบบ รวมถึงการจัดการผู้ใช้และการตั้งค่า', supervisor: 'รับเข้า–เบิกจ่าย จัดการข้อมูลน้ำยา และรับทราบการแจ้งเตือน', technician: 'เบิกจ่ายแบบหมดอายุก่อน–เบิกก่อน ตัดจำหน่ายน้ำยา ดูคลัง และรับทราบการแจ้งเตือน', viewer: 'ดูข้อมูลคลังน้ำยาและประวัติได้อย่างเดียว' })[r.id] })),
       permRoles: this.ROLES().map(r => ({ th: r.th, color: r.color, current: r.id === S.role, headBg: r.id === S.role ? 'var(--brand-50)' : 'transparent', headFg: r.id === S.role ? 'var(--text-primary)' : 'var(--text-secondary)' })),
       permRows: this.PERM_LABELS().map(p => ({ label: p.label, cells: this.ROLES().map(r => { const ok = !!this.state.perms[r.id][p.key]; const edit = S.role === 'admin'; return { mark: this.icon(ok ? 'Check' : 'X', 18, ok ? 'var(--green-700)' : 'var(--text-tertiary)'), cellBg: r.id === S.role ? 'rgba(43,166,198,.09)' : 'transparent', cursor: edit ? 'pointer' : 'default', onToggle: edit ? (() => this.togglePerm(r.id, p.key)) : (() => {}) }; }) })),
       myRole: (() => { const id = S.role || this.ROLES()[0].id; const r = this.ROLES().find(x => x.id === id); const m = this.state.perms[id] || {}; return { th: r.th, en: r.en, initials: r.initials, color: r.color, grantCount: this.PERM_LABELS().filter(p => m[p.key]).length }; })(),
@@ -2481,6 +2482,7 @@ class App extends React.Component {
       editReagentId: S.editReagentId,
       role: S.role,
       canManage: this.can('manage'),
+      canDispose: this.can('dispose'),
       // Lot-number correction during a count (see correctLotNumber).
       lotFixRequests: S.lotFixRequests || [],
       stickerQueue: S.stickerQueue || [],
