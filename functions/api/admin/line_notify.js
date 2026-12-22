@@ -1,12 +1,64 @@
-import { json } from '../_lib.js';
+import { json, logActivity, nowStr } from '../_lib.js';
 
-// Handles BOTH the daily external scheduler (GET, no session) and the in-app
-// "send now" button (POST). This path is listed as public in _middleware.js,
-// so there is intentionally no session/permission gate here — see that file for
-// the trade-off. The one security property kept from the hardened version: the
-// error below stays generic and never lists configured secret names.
+// Pushes the critical-expiry summary to the lab's LINE group. Two callers:
+//   GET   the external scheduler (cron-job.org, daily at 08:00). No session,
+//         so anyone who knows the URL can call it: it therefore sends only
+//         between 07:30 and 09:00 Bangkok time, and only once a day.
+//   POST  the "send now" button, any time, by a signed-in user (the session
+//         and CSRF token are checked in _middleware.js).
+// Every call is written to the activity log, including the refused ones.
+const WINDOW_START = '07:30';
+const WINDOW_END = '09:00';
+const SENT_KEY = 'line_auto_sent_on';
+// Refused calls stop being logged after this many a day, so a bot hammering
+// the public URL cannot fill the database.
+const MAX_BLOCKED_LOGS = 50;
+
+// Where a call with no session came from, in enough detail to recognise it.
+function callerOf(request) {
+  const ua = (request.headers.get('User-Agent') || 'ไม่ระบุ').slice(0, 200);
+  const country = (request.cf && request.cf.country) || '';
+  return `${request.method}${country ? ` · ประเทศ ${country}` : ''} · ${ua}`;
+}
+
+async function logBlocked(context, reason) {
+  try {
+    const { n } = await context.env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM activity_log WHERE action = 'LINE_BLOCKED' AND at >= ?"
+    ).bind(nowStr().slice(0, 10)).first();
+    if (n >= MAX_BLOCKED_LOGS) return;
+  } catch (e) { return; }
+  await logActivity(context, { category: 'SYSTEM', action: 'LINE_BLOCKED', detail: `${reason} · ${callerOf(context.request)}` });
+}
+
+// Takes today's one automatic send, or returns false when it is already taken.
+// A single upsert, so two calls arriving together cannot both win.
+async function claimToday(env, today) {
+  const res = await env.DB.prepare(
+    `INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES (?, ?, 'system', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+      WHERE app_settings.value <> excluded.value`
+  ).bind(SENT_KEY, today, nowStr()).run();
+  return !!(res.meta && res.meta.changes > 0);
+}
+// Gives the claim back when nothing reached LINE, so a retry can still send.
+async function releaseToday(env, today) {
+  try { await env.DB.prepare('DELETE FROM app_settings WHERE key = ? AND value = ?').bind(SENT_KEY, today).run(); } catch (e) { /* best effort */ }
+}
+
 export async function onRequest(context) {
-  const { env } = context;
+  const { env, request } = context;
+  const manual = request.method === 'POST';
+  if (!manual && request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  // _middleware.js already refuses this; kept here so the handler is safe alone.
+  if (manual && !(context.data && context.data.auth)) return json({ error: 'ต้องเข้าสู่ระบบก่อน' }, 401);
+
+  const [today, time] = nowStr().split(' ');
+  if (!manual && (time < WINDOW_START || time > WINDOW_END)) {
+    await logBlocked(context, `นอกช่วงเวลา ${WINDOW_START}–${WINDOW_END} น.`);
+    return json({ error: 'อยู่นอกช่วงเวลาส่งแจ้งเตือนอัตโนมัติ' }, 403);
+  }
+
   const channelAccessToken = env.LINE_CHANNEL_ACCESS_TOKEN;
   const groupId = env.LINE_GROUP_ID;
 
@@ -15,9 +67,18 @@ export async function onRequest(context) {
     return json({ error: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อ LINE ในระบบ กรุณาแจ้งผู้ดูแลระบบ' }, 500);
   }
 
+  let claimed = false;
   try {
-    const todayBangkokStr = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-    
+    if (!manual) {
+      claimed = await claimToday(env, today);
+      if (!claimed) {
+        await logBlocked(context, 'วันนี้ส่งอัตโนมัติไปแล้ว');
+        return json({ success: true, message: 'วันนี้ส่งแจ้งเตือนอัตโนมัติไปแล้ว' });
+      }
+    }
+    const action = manual ? 'LINE_SENT_MANUAL' : 'LINE_SENT_AUTO';
+    const from = manual ? '' : ` · ${callerOf(request)}`;
+
     // คิวรีดึงข้อมูลล็อตทั้งหมดที่ใกล้หมดอายุหรือหมดอายุแล้ว
     const query = `
       SELECT r.th AS name, l.lot, l.expiry, l.qty, r.unit,
@@ -28,12 +89,13 @@ export async function onRequest(context) {
         AND (JULIANDAY(l.expiry) - JULIANDAY(?)) <= 60
       ORDER BY days_left ASC
     `;
-    const { results } = await env.DB.prepare(query).bind(todayBangkokStr, todayBangkokStr).all();
+    const { results } = await env.DB.prepare(query).bind(today, today).all();
 
     // กรองเอาเฉพาะกลุ่มสีแดง (วิกฤต: หมดอายุแล้ว หรืออายุเหลือ <= 15 วัน)
     const redAlerts = results.filter(item => item.days_left <= 15);
 
     if (redAlerts.length === 0) {
+      await logActivity(context, { category: 'SYSTEM', action: 'LINE_NOTHING_TO_SEND', detail: `ไม่มีน้ำยาวิกฤต จึงไม่ได้ส่งข้อความ${from}` });
       return json({ success: true, message: 'ไม่มีน้ำยาเคมีระดับวิกฤต (สีแดง) ในสต็อกขณะนี้' });
     }
 
@@ -89,8 +151,11 @@ export async function onRequest(context) {
       throw new Error(`LINE API returned ${res.status}: ${errText}`);
     }
 
+    await logActivity(context, { category: 'SYSTEM', action, detail: `${redAlerts.length} รายการ${from}` });
     return json({ success: true, count: redAlerts.length, listed });
   } catch (err) {
+    if (claimed) await releaseToday(env, today);
+    await logActivity(context, { category: 'SYSTEM', action: 'LINE_FAILED', detail: err.message });
     return json({ error: err.message }, 500);
   }
 }

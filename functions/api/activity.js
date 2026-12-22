@@ -8,7 +8,8 @@ import { json } from './_lib.js';
 //   AUTH, USERS, REAGENTS  activity_log      sign-in/out, users, permissions, catalogue
 //   STOCK                  transactions      receive, issue, adjust, write-off
 //   STICKER                sticker_logs      stickers printed or downloaded
-//   SYSTEM                 system_events     backups, restores, data fixes, lot corrections, deletions, app errors
+//   SYSTEM                 activity_log      LINE alerts sent or refused
+//                          system_events     backups, restores, data fixes, lot corrections, deletions, app errors
 const VIEWERS = new Set(['admin', 'supervisor']);
 const CATS = ['AUTH', 'USERS', 'REAGENTS', 'STOCK', 'STICKER', 'SYSTEM'];
 const MAX_ROWS = 3000;
@@ -28,7 +29,7 @@ export async function onRequestGet(context) {
     const lo = from, hi = `${to} 99`;          // `at` is 'YYYY-MM-DD HH:MM'; compare as text
 
     const rows = [];
-    if (CATS.slice(0, 3).some(want)) {
+    if (CATS.slice(0, 3).some(want) || want('SYSTEM')) {
       const { results } = await env.DB.prepare(
         `SELECT at, category, action, username, name, role, detail, device, ip
            FROM activity_log WHERE at >= ? AND at <= ? ORDER BY at DESC, id DESC LIMIT ?`

@@ -23,7 +23,8 @@ originally authored in Claude Design and converted to a standard React + Vite ap
 
 - `_middleware.js` runs before every `/api/*` request: it validates the session
   token (D1 `sessions` table) and attaches `context.data.auth = { username, role }`.
-  Only `/api/login` and `/api/logout` are public.
+  Only `/api/login`, `/api/logout` and `GET /api/admin/line_notify` (the external
+  daily scheduler; sends once a day, 07:30–09:00 Bangkok) are public.
 - `_lib.js` — shared helpers: PBKDF2 password hashing/verify, session token
   issue/lookup, `requirePerm(context, { perm | adminOnly })` authorization guard,
   `actorName()` (trustworthy audit "by"), and `nowStr()` (Bangkok UTC+7 timestamp).
