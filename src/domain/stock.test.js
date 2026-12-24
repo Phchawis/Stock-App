@@ -18,6 +18,11 @@ describe('lotsToIssueFirst', () => {
   it('ignores used-up lots and other reagents', () => {
     expect(ids([later, L(1, '2027-04-03', 0, 1, 'DEPLETED'), L(2, '2027-04-03', 5, 2)])).toEqual([]);
   });
+  it('lets Sample Cup, Reaction Vessels and Glass Slide go in any order, and nothing else', () => {
+    const blocked = (rid) => lotsToIssueFirst([L(9, '2028-02-01', 1, rid), L(1, '2028-01-01', 1, rid)], L(9, '2028-02-01', 1, rid), today).length;
+    expect([131, 136, 146].map(blocked)).toEqual([0, 0, 0]);
+    expect([130, 132, 145, 147, 155].map(blocked)).toEqual([1, 1, 1, 1, 1]);
+  });
   it('never asks for a lot that is already expired, but does on its last day', () => {
     expect(ids([later, L(1, '2026-12-23')])).toEqual([]);
     expect(ids([later, L(1, '2026-12-24')])).toEqual([1]);

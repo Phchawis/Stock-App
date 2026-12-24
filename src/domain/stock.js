@@ -101,16 +101,27 @@ export function planFefo(lots, rid, wanted) {
   return { rows, shortBy: remaining };
 }
 
+// Items any lot of which may be issued, in any order. Their boxes carry no
+// expiry date, so the one on file is a rough guess typed at receiving and
+// says nothing about which lot is older. Reagent ids, so a rename is safe.
+export const ANY_LOT_ORDER = new Set([
+  131, // Sample Cup
+  136, // Reaction Vessels (tube RV)
+  146, // Glass Slide
+]);
+
 /**
  * Lots that must be used up before `lot` may be issued: same reagent, still in
  * stock, expiring sooner. Soonest first; empty means `lot` is fine to issue.
  *
  * A lot already past its expiry is left out. It has to be written off, and
- * must never be what the app sends someone to go and use.
+ * must never be what the app sends someone to go and use. Items in
+ * ANY_LOT_ORDER are never held back.
  *
  * `today` is 'YYYY-MM-DD'. The issue form and /api/issue both use this.
  */
 export function lotsToIssueFirst(lots, lot, today) {
+  if (ANY_LOT_ORDER.has(+lot.rid)) return [];
   return activeLots(lots, lot.rid)
     .filter((l) => l.id !== lot.id && l.expiry >= today && l.expiry < lot.expiry)
     .sort((a, b) => (a.expiry !== b.expiry ? (a.expiry < b.expiry ? -1 : 1) : a.id - b.id));
