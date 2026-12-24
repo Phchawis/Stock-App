@@ -4,7 +4,7 @@ import { css } from './css.js';
 import { captureExits, playExits, setViewTransitionActive, switchTheme, collapseRow } from './motion.js';
 import { flushSync } from 'react-dom';
 import { categoryLabel, CATEGORY_CODES, DEFAULT_CATEGORY } from './categories.js';
-import { daysUntil, severityOf, dayLabel as fmtDayLabel, activeLots, onHand, earliestExpiry, planFefo, signedQuantity, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder } from './domain/stock.js';
+import { daysUntil, severityOf, dayLabel as fmtDayLabel, activeLots, onHand, earliestExpiry, planFefo, lotsToIssueFirst, signedQuantity, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder } from './domain/stock.js';
 import { renderLotSticker, canvasToPngBytes, downloadBlob, safeName } from './stickers/lotSticker.js';
 
 // What kind of material a catalogue entry is. Set from the product name when
@@ -1872,6 +1872,15 @@ class App extends React.Component {
     };
   }
 
+  // Sooner-expiring lots that must be issued before the scanned one. The form
+  // blocks on these and /api/issue refuses on the same rule.
+  issueFirstLots() {
+    const lot = this.state.lots.find(l => l.id === +this.state.iform.lotId);
+    if (!lot) return [];
+    return lotsToIssueFirst(this.state.lots, lot, this.nowStr().slice(0, 10))
+      .map(l => ({ id: l.id, lot: l.lot, expiry: l.expiry, qty: l.qty, loc: l.loc, dayLabel: this.dayLabel(this.days(l.expiry)) }));
+  }
+
   // One save at a time. A second click on บันทึกรับเข้า / ยืนยันเบิก while
   // the first request is still out used to send a second request: on 28 Jul
   // 2026 that logged one Methanol receipt twice. The flag is an instance
@@ -1961,6 +1970,8 @@ class App extends React.Component {
     const f = this.state.iform; const rid = +f.rid; const qty = +f.qty;
     const plan = this.issuePlan();
     if (!rid || !(qty > 0)) { this.showToast('กรุณาเลือกน้ำยาและจำนวน', 'warn'); return; }
+    const first = this.issueFirstLots()[0];
+    if (first) { this.showToast(`ต้องเบิก Lot ${first.lot} ก่อน เพราะหมดอายุก่อน`, 'warn'); return; }
     if (plan.short > 0) { this.showToast('คงเหลือไม่พอเบิก (ขาด ' + plan.short + ')', 'warn'); return; }
 
     const payload = {
@@ -1980,6 +1991,7 @@ class App extends React.Component {
       });
       if (!res.ok) {
         const errData = await res.json();
+        if (errData.issueFirst) this.fetchData();   // our lots were out of date; reload so the form shows which one goes first
         throw new Error(errData.error || 'เบิกจ่ายล้มเหลว');
       }
       
@@ -2450,7 +2462,7 @@ class App extends React.Component {
         return { ...r, subUnit: subUnitName, subUnitQty, testsPerSubUnit };
       }),
       onIssueLot: (rid, lotId) => this.openIssueWithLot(rid, lotId),
-      issuePlanRows: plan.rows, issueShort: plan.short, issueHasPlan: plan.rows.length > 0, issueOnHand,
+      issuePlanRows: plan.rows, issueShort: plan.short, issueHasPlan: plan.rows.length > 0, issueOnHand, issueFirstLots: this.issueFirstLots(),
       issueReagentName: issueReagent ? issueReagent.th : '', issueUnit: issueReagent ? issueReagent.unit : '',
       
       // register reagent catalog

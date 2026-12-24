@@ -8,8 +8,8 @@ export function IssueModal({ v }) {
     stop, ic, modalIssue, closeModal,
     iform, ifQty, submitIssue, saving,
     issuePlanRows, issueShort, issueHasPlan, issueUnit,
-    scanQRCode, unlinkLot,
-    activeLotsList, reagentsList, issueOnHand,
+    scanQRCode, unlinkLot, selectReagentForIssue,
+    activeLotsList, reagentsList, issueOnHand, issueFirstLots,
   } = v;
 
   const [currentStep, setCurrentStep] = React.useState(1);
@@ -170,6 +170,9 @@ export function IssueModal({ v }) {
 
   const selectedReagentObj = reagentsList.find(r => r.id === +iform.rid);
   const linkedLotObj = activeLotsList.find(l => l.id === +iform.lotId);
+  // A sooner-expiring lot is still in stock: this one cannot be issued yet.
+  const mustIssueFirst = issueFirstLots.length > 0;
+  const cannotSubmit = !iform.qty || +iform.qty <= 0 || !!issueShort || mustIssueFirst;
 
   const cornerStyle = (top, left, right, bottom, scanned) => css(`
     position: absolute;
@@ -378,6 +381,33 @@ export function IssueModal({ v }) {
                   </div>
                 </div>
 
+                {mustIssueFirst && (
+                  <div role="alert" style={css(`background:var(--red-100); border:2px solid var(--red-600); border-radius:var(--radius-md); padding:14px; display:flex; flex-direction:column; gap:10px; color:var(--text-primary);`)}>
+                    <div style={css(`font:var(--fw-bold) var(--text-md)/1.35 var(--font-body); color:var(--red-700);`)}>
+                      ยังเบิก Lot นี้ไม่ได้ ต้องเบิก Lot ที่หมดอายุก่อนให้หมดก่อน
+                    </div>
+                    {issueFirstLots.map(l => (
+                      <div key={l.id} style={css(`background:var(--white); border-radius:var(--radius-md); padding:10px 12px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 14px; font:var(--text-sm)/1.4 var(--font-body);`)}>
+                        <strong style={css(`font-family:var(--font-mono);`)}>Lot {l.lot}</strong>
+                        <span>หมดอายุ {l.expiry} ({l.dayLabel})</span>
+                        <span>คงเหลือ <strong>{l.qty} {selectedReagentObj.unit}</strong>{l.loc ? ` · ${l.loc}` : ''}</span>
+                      </div>
+                    ))}
+                    <div style={css(`font:var(--text-xs)/1.5 var(--font-body);`)}>
+                      หยิบ Lot {issueFirstLots[0].lot} แล้วสแกนใหม่ ถ้าหาไม่เจอในคลัง ให้แจ้งหัวหน้าคลังน้ำยาปรับยอดก่อน
+                    </div>
+                    <button
+                      type="button"
+                      // Clears the reagent too, so the next step opens only after a scan:
+                      // otherwise the record could name a lot nobody picked up.
+                      onClick={() => { selectReagentForIssue(''); goStep(1); }}
+                      style={css(`align-self:flex-start; min-height:44px; padding:0 18px; border:none; border-radius:var(--radius-md); background:var(--red-600); color:var(--white); font:var(--fw-semibold) var(--text-sm)/1 var(--font-body); cursor:pointer;`)}
+                    >
+                      สแกน Lot ใหม่
+                    </button>
+                  </div>
+                )}
+
                 <div>
                   <Input 
                     label="จำนวนที่เบิกจ่าย" 
@@ -450,9 +480,9 @@ export function IssueModal({ v }) {
                 </button>
                 <button 
                   onClick={submitIssue} 
-                  disabled={!iform.qty || +iform.qty <= 0 || !!issueShort || saving}
+                  disabled={cannotSubmit || saving}
                   aria-busy={saving}
-                  style={css(`padding:8px 16px; border-radius:var(--radius-md); border:none; background:${(!iform.qty || +iform.qty <= 0 || !!issueShort) ? 'var(--slate-200)' : 'var(--brand-700)'}; color:${(!iform.qty || +iform.qty <= 0 || !!issueShort) ? 'var(--text-disabled)' : '#fff'}; cursor:${(!iform.qty || +iform.qty <= 0 || !!issueShort) ? 'not-allowed' : 'pointer'}; font:var(--fw-semibold) var(--text-xs)/1 var(--font-body); box-shadow:${(!iform.qty || +iform.qty <= 0 || !!issueShort) ? 'none' : 'var(--glow-brand-soft)'}; transition:all var(--dur-fast);`)}
+                  style={css(`padding:8px 16px; border-radius:var(--radius-md); border:none; background:${cannotSubmit ? 'var(--slate-200)' : 'var(--brand-700)'}; color:${cannotSubmit ? 'var(--text-disabled)' : '#fff'}; cursor:${cannotSubmit ? 'not-allowed' : 'pointer'}; font:var(--fw-semibold) var(--text-xs)/1 var(--font-body); box-shadow:${cannotSubmit ? 'none' : 'var(--glow-brand-soft)'}; transition:all var(--dur-fast);`)}
                 >
                   {saving ? 'กำลังบันทึก…' : 'ยืนยันเบิกจ่าย'}
                 </button>

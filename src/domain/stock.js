@@ -102,6 +102,21 @@ export function planFefo(lots, rid, wanted) {
 }
 
 /**
+ * Lots that must be used up before `lot` may be issued: same reagent, still in
+ * stock, expiring sooner. Soonest first; empty means `lot` is fine to issue.
+ *
+ * A lot already past its expiry is left out. It has to be written off, and
+ * must never be what the app sends someone to go and use.
+ *
+ * `today` is 'YYYY-MM-DD'. The issue form and /api/issue both use this.
+ */
+export function lotsToIssueFirst(lots, lot, today) {
+  return activeLots(lots, lot.rid)
+    .filter((l) => l.id !== lot.id && l.expiry >= today && l.expiry < lot.expiry)
+    .sort((a, b) => (a.expiry !== b.expiry ? (a.expiry < b.expiry ? -1 : 1) : a.id - b.id));
+}
+
+/**
  * The stored quantity for a movement. RECEIVE adds, ISSUE and DISPOSE subtract,
  * and an ADJUST keeps whichever direction it was recorded with.
  *

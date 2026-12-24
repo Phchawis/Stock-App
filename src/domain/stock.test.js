@@ -1,8 +1,28 @@
 import { describe, it, expect } from 'vitest';
 import {
   daysUntil, severityOf, dayLabel, activeLots, onHand, earliestExpiry,
-  planFefo, signedQuantity, lotViolations, statusFor, SEVERITY, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder,
+  planFefo, signedQuantity, lotViolations, statusFor, SEVERITY, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder, lotsToIssueFirst,
 } from './stock.js';
+
+describe('lotsToIssueFirst', () => {
+  const L = (id, expiry, qty = 1, rid = 1, status = 'ACTIVE') => ({ id, rid, lot: `L${id}`, expiry, qty, status });
+  const today = '2026-12-24';
+  const later = L(9, '2027-07-05');
+  const ids = (lots) => lotsToIssueFirst(lots, later, today).map((l) => l.id);
+  it('names every sooner-expiring lot still in stock, soonest first', () => {
+    expect(ids([later, L(1, '2027-05-01'), L(2, '2027-04-03')])).toEqual([2, 1]);
+  });
+  it('lets the soonest lot through, and equal expiry dates in any order', () => {
+    expect(ids([later, L(1, '2027-09-01'), L(2, '2027-07-05')])).toEqual([]);
+  });
+  it('ignores used-up lots and other reagents', () => {
+    expect(ids([later, L(1, '2027-04-03', 0, 1, 'DEPLETED'), L(2, '2027-04-03', 5, 2)])).toEqual([]);
+  });
+  it('never asks for a lot that is already expired, but does on its last day', () => {
+    expect(ids([later, L(1, '2026-12-23')])).toEqual([]);
+    expect(ids([later, L(1, '2026-12-24')])).toEqual([1]);
+  });
+});
 
 describe('needsReorder', () => {
   it('controls and calibrators at exactly the minimum do not ask for an order', () => {

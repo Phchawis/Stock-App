@@ -1,4 +1,5 @@
 import { requirePerm, actorName, nowStr, json, claimSubmit, releaseSubmit, DUPLICATE_SUBMIT_ERROR } from './_lib.js';
+import { lotsToIssueFirst } from '../../src/domain/stock.js';
 
 // POST — issue stock (FEFO or a specific lot). perm: issue
 export async function onRequestPost(context) {
@@ -24,11 +25,24 @@ export async function onRequestPost(context) {
     }
 
     // 1. Fetch available lots (specific lot, or all in FEFO order)
-    let query = "SELECT * FROM lots WHERE rid = ? AND qty > 0 AND status = 'ACTIVE'";
-    const params = [numRid];
-    if (lotId) { query += ' AND id = ?'; params.push(+lotId); }
-    else { query += ' ORDER BY expiry ASC'; }
-    const { results: availableLots } = await env.DB.prepare(query).bind(...params).all();
+    const { results: reagentLots } = await env.DB.prepare(
+      "SELECT * FROM lots WHERE rid = ? AND qty > 0 AND status = 'ACTIVE' ORDER BY expiry ASC"
+    ).bind(numRid).all();
+    const availableLots = lotId ? reagentLots.filter((l) => l.id === +lotId) : reagentLots;
+
+    // A chosen lot may not jump the queue: while a sooner-expiring lot is in
+    // stock, that one has to go first. Refused here and not only in the form,
+    // which may be working from a balance loaded a while ago.
+    if (lotId && availableLots.length) {
+      const [first] = lotsToIssueFirst(reagentLots, availableLots[0], nowStr().slice(0, 10));
+      if (first) {
+        await releaseSubmit(env, fp);
+        return json({
+          error: `ต้องเบิก Lot ${first.lot} ก่อน (หมดอายุ ${first.expiry} คงเหลือ ${first.qty}) เพราะหมดอายุก่อน Lot ${availableLots[0].lot}`,
+          issueFirst: { lotId: first.id, lot: first.lot, expiry: first.expiry, qty: first.qty },
+        }, 409);
+      }
+    }
 
     // 2. Allocate
     let remaining = numQty;
