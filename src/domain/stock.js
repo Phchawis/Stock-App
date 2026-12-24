@@ -101,13 +101,15 @@ export function planFefo(lots, rid, wanted) {
   return { rows, shortBy: remaining };
 }
 
-// Items any lot of which may be issued, in any order. Their boxes carry no
-// expiry date, so the one on file is a rough guess typed at receiving and
-// says nothing about which lot is older. Reagent ids, so a rename is safe.
+// Items any lot of which may be issued, in any order. They are not
+// chemicals, and where the box carries no expiry date the one on file is a
+// rough guess typed at receiving, which says nothing about which lot is older. Reagent ids, so a rename is safe.
 export const ANY_LOT_ORDER = new Set([
   131, // Sample Cup
   136, // Reaction Vessels (tube RV)
   146, // Glass Slide
+  147, // Ribbon
+  155, // Cuvette SUC 400A
 ]);
 
 /**
