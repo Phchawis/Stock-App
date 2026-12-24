@@ -2,16 +2,42 @@
 // Runs in a browser; see README.md. The page prints id → webp data URLs.
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import ITEMS from './items.js';
 
 const W = 800, H = 600, F = 'Helvetica Neue, Arial, sans-serif', K = '#1b1d1f', G = '#6aa312', M = '#a3096a', N = '#1d2360';
 const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 r.setPixelRatio(1); r.setSize(W * 2, H * 2);
-r.shadowMap.enabled = true; r.shadowMap.type = T.VSMShadowMap;
+r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
 r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = .8;
-const env = new T.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
 let s;
+
+// ── Studio ──────────────────────────────────────────────────────────────────
+// What shiny surfaces reflect: a dim room, a big softbox up on the left, a tall
+// strip on the right for the edges, and a weak panel behind the camera.
+const env = (() => {
+  const e = new T.Scene(), lit = (geo, v, x, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(v, v, v), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); };
+  lit(new T.SphereGeometry(30, 32, 16), .42, 0, 0, .001);
+  lit(new T.PlaneGeometry(9, 7), 7, -8, 9, 6); lit(new T.PlaneGeometry(2.4, 14), 8, 12, 3, 2); lit(new T.PlaneGeometry(14, 6), 1.6, 0, 5, 14);
+  return new T.PMREMGenerator(r).fromScene(e, 0.02).texture;
+})();
+// Each picture is the average of many renders. Every render moves the lamp inside
+// its softbox and takes one direction of the sky, so shadows are soft far from the
+// product and dark where it touches the floor.
+const PASSES = 64, RW = W * 2, RH = H * 2;
+const halton = (i, b) => { let f = 1, v = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; v += f * (i % b); } return v; };
+const one = new T.WebGLRenderTarget(RW, RH, { type: T.HalfFloatType }), sum = new T.WebGLRenderTarget(RW, RH, { type: T.FloatType, depthBuffer: false });
+const quad = (m) => { const q = new T.Mesh(new T.PlaneGeometry(2, 2), m), sc = new T.Scene(); q.frustumCulled = false; sc.add(q); return sc; };
+const FULL = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 1., 1.); }', flat = new T.Camera();
+const addUp = quad(new T.ShaderMaterial({ uniforms: { t: { value: one.texture } }, vertexShader: FULL, fragmentShader: `uniform sampler2D t; varying vec2 u; void main() { gl_FragColor = vec4(texture2D(t, u).rgb / ${PASSES}., 1.); }`, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, depthTest: false, depthWrite: false }));
+const develop = quad(new T.ShaderMaterial({ uniforms: { t: { value: sum.texture } }, vertexShader: FULL, fragmentShader: 'uniform sampler2D t; varying vec2 u; void main() { gl_FragColor = vec4(texture2D(t, u).rgb, 1.); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }', depthTest: false, depthWrite: false }));
+// Mid-tone teal, lighter behind the product: most boxes are white and several
+// bottles black, and both have to stand out from it.
+const lin = (hex) => { const c = new T.Color(hex); return `vec3(${[c.r, c.g, c.b].map((v) => ((v + .04) / .8).toFixed(4)).join(', ')})`; };
+const TEAL = `vec3 teal() { vec2 p = gl_FragCoord.xy / vec2(${RW}., ${RH}.) - vec2(.46, .56); return mix(${lin('#82adb1')}, ${lin('#47727a')}, smoothstep(.0, .78, length(p * vec2(1., .95)))); }`;
+const wall = () => { const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: FULL, fragmentShader: `${TEAL} void main() { gl_FragColor = vec4(teal(), 1.); }`, depthWrite: false })); m.frustumCulled = false; m.renderOrder = -100; return m; };
+// The floor is polished: under it hangs a mirrored copy of the product, seen
+// through thin teal sheets so it fades with depth.
+const SHEETS = 12, veil = () => new T.ShaderMaterial({ vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `${TEAL} uniform float a; void main() { gl_FragColor = vec4(teal(), a); }`, uniforms: { a: { value: .2 } }, transparent: true, depthWrite: false });
 
 // ── Label drawing ───────────────────────────────────────────────────────────
 function cv(w, h, fn, base = '#f8f8f6') {
@@ -77,7 +103,8 @@ function band(g, it, x, y, w, h, px) {
 }
 
 // ── Models ──────────────────────────────────────────────────────────────────
-const mat = (map, o = {}) => new T.MeshPhysicalMaterial({ map, roughness: .6, clearcoat: .14, clearcoatRoughness: .5, ...o });
+// Anything smoother than .24 shows the lamp positions as separate white dots.
+const mat = (map, o = {}) => new T.MeshPhysicalMaterial({ map, clearcoat: .14, ...o, roughness: Math.max(.24, o.roughness ?? .6), clearcoatRoughness: Math.max(.24, o.clearcoatRoughness ?? .5) });
 const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; s.add(o); return o; };
 let root;
 const put = (geo, m, x, y, z) => { const o = add(geo, m, x, y, z); root.add(o); return o; };
@@ -335,18 +362,31 @@ const MAKE = {
 function shot(it) {
   s = new T.Scene(); s.environment = env; s.environmentIntensity = .55; root = new T.Group(); s.add(root);
   MAKE[it.t](it);
-  // Mid-tone teal: most boxes are white and several bottles black, and both have
-  // to stand out from it. On a pale grey the white boxes disappeared.
-  s.background = new T.Color('#6f979c');
   if (!['vial', 'oil', 'ribbon', 'cups'].includes(it.t)) root.rotation.y = -.3;
-  const key = new T.DirectionalLight('#fff', 2.2); key.position.set(-2.8, 9, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.blurSamples = 25; key.shadow.bias = -.0004; Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); s.add(key);
-  // The floor only catches the shadow, so the background stays one even tone.
   root.updateMatrixWorld(true); const b = new T.Box3().setFromObject(root), c = b.getCenter(new T.Vector3()), z = b.getSize(new T.Vector3());
-  const fl = new T.Mesh(new T.PlaneGeometry(60, 60), new T.ShadowMaterial({ opacity: .22 })); fl.rotation.x = -Math.PI / 2; fl.position.y = b.min.y; fl.receiveShadow = true; s.add(fl);
+  const lie = (m, y, o) => { const f = new T.Mesh(new T.PlaneGeometry(60, 60), m); f.rotation.x = -Math.PI / 2; f.position.y = y; f.renderOrder = o; s.add(f); return f; };
+  s.add(wall());
+  // A hair above the base, so rounded bottom edges leave no bright gap.
+  const ground = b.min.y + .035;
+  const mirror = new T.Group(); mirror.add(root.clone()); mirror.scale.y = -1; mirror.position.y = 2 * ground; mirror.traverse((m) => { m.castShadow = m.receiveShadow = false; m.renderOrder = -50; }); s.add(mirror);
+  for (let i = 0; i < SHEETS; i++) lie(veil(), ground - .004 - i * .13, -10 - i).material.uniforms.a.value = i ? .24 : .8;
+  lie(new T.ShadowMaterial({ color: '#0b2a30', opacity: .5 }), ground, -1).receiveShadow = true;
+  const lamp = (l, near, far) => { l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -.0006; l.shadow.normalBias = .02; l.target.position.copy(c); Object.assign(l.shadow.camera, { near, far }); s.add(l, l.target); return l; };
+  const key = lamp(new T.SpotLight('#fffaf2', 1, 0, .62, .4, 2), 3, 30), sky = lamp(new T.DirectionalLight('#eef6ff', 1.3), .5, 40);
+  Object.assign(sky.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   const cam = new T.PerspectiveCamera(22, W / H, .1, 100), need = Math.max(z.y * 1.06 + z.z * (it.t === 'slides' ? .8 : .3), (z.x + z.z * .15) * .75 * 1.05), dist = need / 2 / Math.tan(11 * Math.PI / 180) + z.z / 2;
-  const up = it.t === 'slides' ? .72 : .27; cam.position.set(c.x, c.y + dist * up, c.z + dist * Math.sqrt(1 - up * up)); cam.lookAt(c.x, c.y, c.z); r.render(s, cam);
+  const up = it.t === 'slides' ? .72 : .27; cam.position.set(c.x, c.y + dist * up, c.z + dist * Math.sqrt(1 - up * up)); cam.lookAt(c.x, c.y, c.z);
+  r.setRenderTarget(sum); r.setClearColor(0, 0); r.clear();
+  for (let i = 1; i <= PASSES; i++) {
+    const [u, v, p, q] = [2, 3, 5, 7].map((n) => halton(i, n)), t = u * Math.PI * 2, e = Math.sqrt(v), f = p * Math.PI * 2, k = Math.sqrt(q);
+    key.position.set(c.x - 4.6 + Math.cos(t) * e * 2, c.y + 8.4 + Math.sin(t) * e * 1.2, c.z + 7.4 + Math.sin(t) * e * 1.6); key.intensity = 2.65 * 151;
+    sky.position.set(c.x + Math.cos(f) * k * 15, c.y + Math.sqrt(1 - q) * 15 + .6, c.z + Math.sin(f) * k * 15);
+    cam.setViewOffset(RW, RH, halton(i, 11) - .5, halton(i, 13) - .5, RW, RH);
+    r.setRenderTarget(one); r.autoClear = true; r.render(s, cam); r.setRenderTarget(sum); r.autoClear = false; r.render(addUp, flat);
+  }
+  r.setRenderTarget(null); r.autoClear = true; r.render(develop, flat);
   const o = document.createElement('canvas'); o.width = W; o.height = H; const g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, W, H);
-  s.traverse((m) => { if (m.geometry) m.geometry.dispose(); [m.material].flat().forEach((x) => { if (x) { x.map?.dispose(); x.dispose(); } }); }); key.dispose();
+  s.traverse((m) => { if (m.geometry) m.geometry.dispose(); [m.material].flat().forEach((x) => { if (x) { x.map?.dispose(); x.dispose(); } }); }); key.dispose(); sky.dispose();
   return o.toDataURL('image/webp', .88);
 }
 
