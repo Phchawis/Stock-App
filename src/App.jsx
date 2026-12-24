@@ -5,6 +5,7 @@ import { captureExits, playExits, setViewTransitionActive, switchTheme, collapse
 import { flushSync } from 'react-dom';
 import { categoryLabel, CATEGORY_CODES, DEFAULT_CATEGORY } from './categories.js';
 import { daysUntil, severityOf, dayLabel as fmtDayLabel, activeLots, onHand, earliestExpiry, planFefo, lotsToIssueFirst, signedQuantity, testsPerMainUnit, stickerCount, buddhistYearFix, receiveWarnings, similarLot, nearLots, needsReorder } from './domain/stock.js';
+import { reagentImages } from './domain/simImages.js';
 import { renderLotSticker, canvasToPngBytes, downloadBlob, safeName } from './stickers/lotSticker.js';
 
 // What kind of material a catalogue entry is. Set from the product name when
@@ -2087,7 +2088,7 @@ class App extends React.Component {
         kindLabel: (KIND_OPTS.find(k => k.value === (r.kind || 'REAGENT')) || KIND_OPTS[0]).label,
         unit: r.unit, subUnit: subUnitName, subUnitQty, testsPerSubUnit, onHand: oh, min: r.min, low, lotCount, storageLabel: this.STORAGE_LABEL(r.storage), onHandColor: low ? 'var(--red-700)' : 'var(--text-primary)',
         expDays: d, expLabel: d != null ? this.dayLabel(d) : '—', expColor: d != null ? sc.fg : 'var(--text-tertiary)',
-        expiring: d != null && d <= 60, sev: s, img: r.img || '/reagent_placeholder.png', onOpen: () => this.openDetail(r.id),
+        expiring: d != null && d <= 60, sev: s, ...reagentImages(r), onOpen: () => this.openDetail(r.id),
         // testsTotal read testsPerUnit directly, which for a sub-unit registered
         // without tests ("Bottle:2:") holds the bottle count — see
         // testsPerMainUnit. Nothing displayed it yet; the stock print does.
@@ -2183,7 +2184,7 @@ class App extends React.Component {
             statusFg: dep ? 'var(--slate-600)' : 'var(--green-700)', statusBg: dep ? 'var(--slate-100)' : 'var(--green-100)',
             onEdit: () => this.openEditLot(l.id), onDispose: () => this.openDisposeLot(r.id, l.id), onDelete: () => this.deleteLotReceive(l.id) };
         });
-        detail = { ...vm, supplier: r.supplier, reorder: r.reorder, lots, img: r.img || '/reagent_placeholder.png',
+        detail = { ...vm, supplier: r.supplier, reorder: r.reorder, lots,
           onReceive: () => this.openReceive(r.id), onIssue: () => this.openIssue(r.id) };
       }
     }
@@ -2459,7 +2460,7 @@ class App extends React.Component {
         } else {
           subUnitName = r.subUnit || '';
         }
-        return { ...r, subUnit: subUnitName, subUnitQty, testsPerSubUnit };
+        return { ...r, ...reagentImages(r), subUnit: subUnitName, subUnitQty, testsPerSubUnit };
       }),
       onIssueLot: (rid, lotId) => this.openIssueWithLot(rid, lotId),
       issuePlanRows: plan.rows, issueShort: plan.short, issueHasPlan: plan.rows.length > 0, issueOnHand, issueFirstLots: this.issueFirstLots(),

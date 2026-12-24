@@ -1,5 +1,6 @@
 import React from 'react';
 import { css } from '../css.js';
+import { ReagentImage } from '../components/ReagentImage.jsx';
 import { Tabs } from '../components/Tabs.jsx';
 
 export function Inventory({ v }) {
@@ -417,11 +418,7 @@ export function Inventory({ v }) {
               className={`qrow inv-row${r.justChanged ? ' just-changed' : ''}`}
             >
               <div className="inv-row-content">
-                <img 
-                  src={r.img || '/reagent_placeholder.png'} 
-                  alt="" 
-                  className="inv-thumb"
-                />
+                <ReagentImage r={r} className="inv-thumb" loading="lazy" />
                 <div style={css(`min-width:0;`)}>
                   <div style={css(`font:var(--fw-semibold) var(--text-sm)/1.3 var(--font-body); color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;`)}>
                     {r.th}
@@ -471,7 +468,7 @@ export function Inventory({ v }) {
           {invRows.map((r, rI) => (
             <div key={'m' + rI} onClick={r.onOpen} className="inv-row-mobile" role="button" tabIndex={0} aria-label={`ดูรายละเอียด ${r.th}`} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); r.onOpen(); } }}>
               <div className="inv-row-mobile-top">
-                <img src={r.img || '/reagent_placeholder.png'} alt="" className="inv-thumb" />
+                <ReagentImage r={r} className="inv-thumb" loading="lazy" />
                 <div className="inv-row-mobile-info">
                   <div style={css(`font:var(--fw-semibold) var(--text-sm)/1.35 var(--font-body); color:var(--text-primary);`)}>
                     {r.th}

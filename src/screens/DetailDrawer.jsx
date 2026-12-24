@@ -1,5 +1,6 @@
 import React from 'react';
 import { css } from '../css.js';
+import { ReagentHero } from '../components/ReagentImage.jsx';
 
 
 export function DetailDrawer({ v }) {
@@ -70,13 +71,7 @@ export function DetailDrawer({ v }) {
         <div style={css(`padding:18px 22px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:18px;`)}>
           {/* The whole photo, fitted on a light mat, so the name printed on the
               box can be read; it used to be cropped and darkened by a gradient. */}
-          <div style={css(`position:relative; height:240px; border-radius:var(--radius-lg); overflow:hidden; border:1px solid var(--border-subtle); box-shadow:var(--shadow-sm); flex-shrink:0; background:#eef1f0;`)}>
-            <img 
-              src={detail.img || '/reagent_placeholder.png'} 
-              alt={detail.th} 
-              style={css(`width:100%; height:100%; object-fit:contain; display:block;`)}
-            />
-          </div>
+          <ReagentHero r={detail} />
 
           <div className="detail-kpi-grid">
             <div style={css(`background:var(--slate-50); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:11px 13px;`)}>

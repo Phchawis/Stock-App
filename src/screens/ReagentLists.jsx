@@ -1,5 +1,6 @@
 import React from 'react';
 import { css } from '../css.js';
+import { ReagentImage, ReagentHero } from '../components/ReagentImage.jsx';
 import { needsReorder } from '../domain/stock.js';
 import { categoryLabel } from '../categories.js';
 
@@ -171,8 +172,8 @@ export function ReagentLists({ v }) {
                       photo the same way. The mat is light in both themes, like the
                       fridge shelf behind the boxes. */}
                   <div style={css(`position:relative; aspect-ratio:4/3; width:100%; background:#eef1f0; overflow:hidden; display:grid; place-items:center;`)}>
-                    <img 
-                      src={r.img || '/reagent_placeholder.png'} 
+                    <ReagentImage
+                      r={r}
                       alt={r.th} 
                       loading="lazy"
                       style={css(`width:100%; height:100%; object-fit:contain; display:block;`)}
@@ -286,19 +287,14 @@ export function ReagentLists({ v }) {
                 <div style={css(`flex:1; min-width:min(300px,100%); display:flex; flex-direction:column; gap:16px;`)}>
                   
                   {/* Image hero: the whole photo, fitted on a light mat, as on the cards. */}
-                  <div style={css(`position:relative; height:240px; border-radius:var(--radius-md); overflow:hidden; border:1px solid var(--border-subtle); flex-shrink:0; background:#eef1f0;`)}>
-                    <img 
-                      src={r.img || '/reagent_placeholder.png'} 
-                      alt={r.th} 
-                      style={css(`width:100%; height:100%; object-fit:contain; display:block;`)}
-                    />
+                  <ReagentHero r={r} radius="var(--radius-md)">
                     <div style={css(`position:absolute; top:10px; left:10px; right:10px;`)}>
                       {/* Same as the card chip: its own dark backing over the photo. */}
                       <span className="rl-cat-badge" style={css(`padding:2px 8px; border-radius:var(--radius-pill); background:rgba(8,26,32,.78); border:1px solid rgba(255,255,255,.35); color:#eef5f2; font:var(--fw-semibold) var(--text-3xs)/1.2 var(--font-body); text-transform:uppercase;`)}>
                         {getCategoryLabel(r.cat)}
                       </span>
                     </div>
-                  </div>
+                  </ReagentHero>
 
                   {/* Registration Data Grid */}
                   <div style={css(`background:var(--slate-50); border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px 16px; display:flex; flex-direction:column; gap:10px;`)}>
