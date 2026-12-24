@@ -4,10 +4,13 @@ import { PLACEHOLDER } from '../domain/simImages.js';
 
 // The reagent's main picture. If the simulated file cannot be loaded (offline on
 // an iPad in the cold room, say) the real photo, which came with the data, shows.
-export function ReagentImage({ r, alt = '', ...rest }) {
+// The simulated picture is 4:3 like its frames, so it fills them edge to edge;
+// a photo of any other shape keeps the caller's fit.
+export function ReagentImage({ r, alt = '', style, ...rest }) {
   const [failed, setFailed] = React.useState('');
   const src = r.sim && failed !== r.sim ? r.sim : (r.photo || PLACEHOLDER);
-  return <img src={src} alt={alt} onError={() => { if (src === r.sim) setFailed(r.sim); }} {...rest} />;
+  const fit = src === r.sim ? { ...style, objectFit: 'cover' } : style;
+  return <img src={src} alt={alt} style={fit} onError={() => { if (src === r.sim) setFailed(r.sim); }} {...rest} />;
 }
 
 const FIT = 'width:100%; height:100%; object-fit:contain; display:block;';

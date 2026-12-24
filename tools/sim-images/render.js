@@ -318,7 +318,6 @@ const MAKE = {
     const o = it.k === 'rv' ? { color: '#f4f7f8', transparent: true, opacity: .74, roughness: .45, side: T.DoubleSide, forceSinglePass: false } : { color: '#f3fafb', transparent: true, opacity: .42, roughness: .06, clearcoat: 1, side: T.DoubleSide, forceSinglePass: false };
     const P = { cup: [[0, 0], [.12, .02], [.42, .3], [.45, .38], [.45, 3], [.5, 3.02], [.5, 3.3], [.95, 3.34], [.95, 3.8], [.88, 3.8], [.86, 3.42], [.4, 3.36], [.38, .5], [0, .3]], rv: [[0, 0], [.3, .06], [.5, .25], [.56, .55], [.62, 3.3], [.86, 3.3], [.86, 3.72], [.6, 3.72], [.54, 3.6], [.48, .6], [0, .15]], cuv: [[0, .1], [.44, .1], [.46, 0], [.52, 0], [.62, 3.3], [.98, 3.32], [.98, 3.46], [.55, 3.46], [.46, .5], [0, .45]] }[it.k];
     const xs = it.k === 'rv' ? [-1.9, 0, 1.9] : [-1.15, 1.15]; xs.forEach((x, i) => { const m = lathe(P, mat(null, o), 0); m.position.set(x, .05, i % 2 ? .1 : -.1); m.rotation.z = xs.length > 2 ? 0 : (i ? -.07 : .07); });
-    s.userData.dark = true;
   },
   open(it) {
     const f = cv(2400, 1300, (g, w) => { tx(g, 'MINDRAY', 330, 250, 118, { w: 800 }); const e = 980 + tx(g, it.name, 980, 260, 200, { w: 700 }); tx(g, 'CONTROL', e + 60, 250, 100, { w: 500 }); boxed(g, 'IVD', 330, 640, 80); });
@@ -336,7 +335,9 @@ const MAKE = {
 function shot(it) {
   s = new T.Scene(); s.environment = env; s.environmentIntensity = .55; root = new T.Group(); s.add(root);
   MAKE[it.t](it);
-  const bg = s.userData.dark ? '#7f8d92' : '#eef1f0'; s.background = new T.Color(bg);
+  // Mid-tone teal: most boxes are white and several bottles black, and both have
+  // to stand out from it. On a pale grey the white boxes disappeared.
+  s.background = new T.Color('#6f979c');
   if (!['vial', 'oil', 'ribbon', 'cups'].includes(it.t)) root.rotation.y = -.3;
   const key = new T.DirectionalLight('#fff', 2.2); key.position.set(-2.8, 9, 7); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 9; key.shadow.blurSamples = 25; key.shadow.bias = -.0004; Object.assign(key.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); s.add(key);
   // The floor only catches the shadow, so the background stays one even tone.
